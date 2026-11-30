@@ -1,0 +1,224 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../server/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Tables and columns are mapped to snake_case so the hand-written SQL
+// (views, checks, analytics queries) reads naturally.
+
+// ---------------------------------------------------------------------------
+// Identity and access
+// ---------------------------------------------------------------------------
+
+enum Role {
+  ADMIN   // everything, including the audit log
+  ADVISOR // only clients assigned through user_client
+  AUDITOR // read-only on all clients plus the audit log
+
+  @@map("role")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique @db.VarChar(320)
+  name         String   @db.VarChar(200)
+  // Null in Entra mode: the identity provider owns the credential.
+  passwordHash String?  @map("password_hash")
+  role         Role     @default(ADVISOR)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  sessions Session[]
+  clients  UserClient[]
+  reports  Report[]
+
+  @@map("app_user")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  // SHA-256 of the cookie token. The token itself is never stored.
+  tokenHash String   @unique @map("token_hash") @db.Char(64)
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("session")
+}
+
+model UserClient {
+  userId   String @map("user_id")
+  clientId String @map("client_id")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@id([userId, clientId])
+  @@map("user_client")
+}
+
+// ---------------------------------------------------------------------------
+// Portfolio data
+// ---------------------------------------------------------------------------
+
+model Client {
+  id   String @id @default(cuid())
+  // Pseudonymous code. This, not the name, is what leaves the system in AI prompts.
+  code String @unique @db.VarChar(16)
+  name String @db.VarChar(200)
+
+  accounts Account[]
+  advisors UserClient[]
+  reports  Report[]
+
+  @@map("client")
+}
+
+model Custodian {
+  id      String @id @default(cuid())
+  name    String @unique @db.VarChar(200)
+  country String @db.Char(2)
+
+  accounts Account[]
+
+  @@map("custodian")
+}
+
+model Account {
+  id          String @id @default(cuid())
+  clientId    String @map("client_id")
+  custodianId String @map("custodian_id")
+  label       String @db.VarChar(120)
+
+  client    Client     @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  custodian Custodian  @relation(fields: [custodianId], references: [id], onDelete: Restrict)
+  positions Position[]
+  cashFlows CashFlow[]
+
+  @@index([clientId])
+  @@map("account")
+}
+
+enum AssetClass {
+  CASH
+  EQUITY
+  BOND
+  FUND
+  REAL_ESTATE
+  PRIVATE_EQUITY
+
+  @@map("asset_class")
+}
+
+model Instrument {
+  id         String     @id @default(cuid())
+  isin       String?    @unique @db.VarChar(12)
+  name       String     @db.VarChar(200)
+  assetClass AssetClass @map("asset_class")
+  currency   String     @db.Char(3)
+
+  positions Position[]
+
+  @@map("instrument")
+}
+
+// One row per account, instrument and valuation date (month-end snapshots).
+model Position {
+  id           String   @id @default(cuid())
+  accountId    String   @map("account_id")
+  instrumentId String   @map("instrument_id")
+  asOf         DateTime @map("as_of") @db.Date
+  quantity     Decimal  @db.Decimal(20, 6)
+  price        Decimal  @db.Decimal(20, 6)
+  // Value in instrument currency as reported by the custodian. Kept separately
+  // from quantity * price so that feed errors can be detected.
+  marketValue  Decimal  @map("market_value") @db.Decimal(20, 2)
+
+  account    Account    @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  instrument Instrument @relation(fields: [instrumentId], references: [id], onDelete: Restrict)
+
+  @@unique([accountId, instrumentId, asOf])
+  @@index([asOf])
+  @@map("position")
+}
+
+model FxRate {
+  currency  String   @db.Char(3)
+  asOf      DateTime @map("as_of") @db.Date
+  rateToChf Decimal  @map("rate_to_chf") @db.Decimal(18, 8)
+
+  @@id([currency, asOf])
+  @@map("fx_rate")
+}
+
+enum CashFlowKind {
+  DEPOSIT
+  WITHDRAWAL
+
+  @@map("cash_flow_kind")
+}
+
+// External flows only (money entering or leaving the mandate). Signed:
+// deposits positive, withdrawals negative.
+model CashFlow {
+  id        String       @id @default(cuid())
+  accountId String       @map("account_id")
+  valueDate DateTime     @map("value_date") @db.Date
+  currency  String       @db.Char(3)
+  amount    Decimal      @db.Decimal(20, 2)
+  kind      CashFlowKind
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([accountId, valueDate])
+  @@map("cash_flow")
+}
+
+// ---------------------------------------------------------------------------
+// Reporting and audit
+// ---------------------------------------------------------------------------
+
+model Report {
+  id          String   @id @default(cuid())
+  clientId    String   @map("client_id")
+  period      DateTime @db.Date
+  // Every figure the narrative is allowed to use, computed in SQL.
+  facts       Json
+  narrative   String
+  // "template" or the model id that wrote the narrative.
+  generator   String   @db.VarChar(80)
+  guardPassed Boolean  @map("guard_passed")
+  guardNotes  Json?    @map("guard_notes")
+  createdById String   @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  client    Client @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  createdBy User   @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([clientId, period])
+  @@map("report")
+}
+
+// Append-only: a trigger rejects UPDATE, DELETE and TRUNCATE (see migrations).
+model AuditLog {
+  id        BigInt   @id @default(autoincrement())
+  at        DateTime @default(now())
+  // Deliberately not a foreign key: entries must survive user removal.
+  userId    String?  @map("user_id")
+  userEmail String?  @map("user_email") @db.VarChar(320)
+  action    String   @db.VarChar(60)
+  entity    String?  @db.VarChar(60)
+  entityId  String?  @map("entity_id") @db.VarChar(60)
+  meta      Json?
+
+  @@index([at])
+  @@index([userId, at])
+  @@map("audit_log")
+}
