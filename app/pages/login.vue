@@ -17,7 +17,9 @@ async function submit() {
     await navigateTo('/')
   } catch (err) {
     const status = (err as { statusCode?: number }).statusCode
-    error.value = status === 429 ? 'Too many attempts. Wait a minute and try again.' : 'Email or password is incorrect.'
+    if (status === 401) error.value = 'Email or password is incorrect.'
+    else if (status === 429) error.value = 'Too many attempts. Wait a minute and try again.'
+    else error.value = 'The server cannot be reached. Try again in a moment.'
   } finally {
     loading.value = false
   }
