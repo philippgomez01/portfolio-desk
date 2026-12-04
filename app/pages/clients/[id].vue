@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const route = useRoute()
 const auth = useAuthStore()
-const { chf, chfShort, num, pct, assetClass, dateTime, severityTone, checkLabel } = useFormat()
+const { chf, num, pct, assetClass, dateTime, severityTone, checkLabel } = useFormat()
 
 const id = String(route.params.id)
 const { data, error } = await useFetch(`/api/clients/${id}`)
@@ -12,24 +12,43 @@ const current = computed(() => data.value?.performance.find((p) => p.asOf === da
 const issues = computed(() => data.value?.issues ?? [])
 const blocking = computed(() => issues.value.filter((i) => i.severity !== 'INFO'))
 
-const navPoints = computed(() => (data.value?.performance ?? []).map((p) => ({ label: p.asOf, value: p.navChf })))
+// The chart axis shows plain numbers, so the series is in CHF millions.
+const navSeries = computed(() => [
+  { label: 'Net asset value', values: (data.value?.performance ?? []).map((p) => Math.round(p.navChf / 1e4) / 100) },
+])
+const navLabels = computed(() => (data.value?.performance ?? []).map((p) => p.asOf.slice(0, 7)))
 
-function breakdown(dimension: 'asset_class' | 'currency' | 'custodian') {
-  return (data.value?.allocation ?? [])
+const returnTone = (value: number | null | undefined) =>
+  value === null || value === undefined || value === 0 ? 'neutral' : value > 0 ? 'success' : 'error'
+
+// One colour per bucket, shared by the bar and its legend.
+const SEGMENT_COLORS = ['var(--pri)', 'var(--pri-50)', 'var(--neu-75)', 'var(--pri-25)', 'var(--neu-50)', 'var(--neu-25)']
+
+function breakdown(title: string, dimension: 'asset_class' | 'currency' | 'custodian') {
+  const rows = (data.value?.allocation ?? [])
     .filter((a) => a.dimension === dimension)
-    .map((a) => ({
+    .map((a, i) => ({
       label: dimension === 'asset_class' ? assetClass(a.bucket) : a.bucket.trim(),
       weight: a.weight,
+      share: pct(a.weight, false),
       detail: chf(a.valueChf),
+      color: SEGMENT_COLORS[i % SEGMENT_COLORS.length]!,
     }))
+  return { title, rows, segments: rows.map((r) => ({ label: r.label, value: r.weight, color: r.color })) }
 }
 
+const breakdowns = computed(() => [
+  breakdown('By asset class', 'asset_class'),
+  breakdown('By currency', 'currency'),
+  breakdown('By custodian', 'custodian'),
+])
+
 const tabs = computed(() => [
-  { key: 'overview', label: 'Overview' },
-  { key: 'positions', label: 'Positions', count: data.value?.positions.length },
-  { key: 'quality', label: 'Data quality', count: issues.value.length },
-  { key: 'report', label: 'Monthly report' },
-  { key: 'ask', label: 'Ask' },
+  { id: 'overview', label: 'Overview' },
+  { id: 'positions', label: 'Positions', count: data.value?.positions.length },
+  { id: 'quality', label: 'Data quality', count: issues.value.length },
+  { id: 'report', label: 'Monthly report' },
+  { id: 'ask', label: 'Ask' },
 ])
 
 const positionColumns = [
@@ -100,200 +119,252 @@ async function ask(text = question.value) {
 </script>
 
 <template>
-  <div v-if="error || !data" class="stack">
-    <h1>Client not found</h1>
-    <p class="muted">It does not exist or is not assigned to you.</p>
-    <NuxtLink to="/">Back to clients</NuxtLink>
-  </div>
+  <UiPage v-if="error || !data" title="Client not found" subtitle="It does not exist or is not assigned to you.">
+    <UiButton variant="ghost" icon="arrow-left" to="/">Back to clients</UiButton>
+  </UiPage>
 
-  <div v-else class="stack">
-    <div>
-      <NuxtLink to="/" class="back">← Clients</NuxtLink>
-      <h1>{{ data.client.name }}</h1>
-      <p class="muted">{{ data.client.code }} · valued on {{ data.asOf ?? 'no data' }} · reporting currency CHF</p>
-    </div>
+  <UiPage
+    v-else
+    :title="data.client.name"
+    :subtitle="`${data.client.code} · valued on ${data.asOf ?? 'no data'} · reporting currency CHF`"
+  >
+    <template #above><UiBackLink to="/" label="Clients" /></template>
+    <template #toolbar><UiTabs v-model="tab" :tabs="tabs" /></template>
 
-    <div v-if="blocking.length" class="notice" role="status">
-      <UiPill tone="warn">Provisional</UiPill>
-      <span>
-        {{ blocking.length }} open finding{{ blocking.length === 1 ? '' : 's' }} affect this valuation.
-        <UiButton variant="ghost" size="sm" @click="tab = 'quality'">Review</UiButton>
-      </span>
-    </div>
-
-    <UiTabs v-model="tab" :tabs="tabs" />
-
-    <template v-if="tab === 'overview'">
-      <div class="grid-4">
-        <UiStat label="Net asset value" :value="chf(current?.navChf)" />
-        <UiStat label="Month" :value="pct(current?.periodReturn)" note="Flow-adjusted" />
-        <UiStat label="Year to date" :value="pct(current?.ytdReturn)" note="Chain-linked" />
-        <UiStat label="Net flow, month" :value="chf(current?.netFlowChf)" />
-      </div>
-
-      <UiCard title="Net asset value" hint="Month-end, CHF">
-        <ChartLine :points="navPoints" :format="chf" :format-axis="chfShort" />
-      </UiCard>
-
-      <div class="grid-3">
-        <UiCard title="By asset class"><ChartBars :rows="breakdown('asset_class')" /></UiCard>
-        <UiCard title="By currency"><ChartBars :rows="breakdown('currency')" /></UiCard>
-        <UiCard title="By custodian"><ChartBars :rows="breakdown('custodian')" /></UiCard>
-      </div>
-    </template>
-
-    <UiCard v-else-if="tab === 'positions'" flush>
-      <UiTable :columns="positionColumns" :rows="data.positions">
-        <template #instrument="{ row }">
-          {{ row.instrument }}
-          <div class="muted small">{{ row.isin ?? 'no ISIN' }} · {{ row.currency }}</div>
-        </template>
-        <template #assetClass="{ row }">{{ assetClass(row.assetClass) }}</template>
-        <template #custodian="{ row }">
-          {{ row.custodian }}
-          <div class="muted small">{{ row.account }}</div>
-        </template>
-        <template #quantity="{ row }">{{ num(row.quantity, 0) }}</template>
-        <template #price="{ row }">{{ num(row.price) }}</template>
-        <template #marketValueChf="{ row }">
-          <span v-if="row.marketValueChf !== null">{{ num(row.marketValueChf, 0) }}</span>
-          <UiPill v-else tone="crit">not valued</UiPill>
-        </template>
-        <template #weight="{ row }">{{ pct(row.weight, false) }}</template>
-      </UiTable>
-    </UiCard>
-
-    <UiCard v-else-if="tab === 'quality'" flush>
-      <UiTable :columns="issueColumns" :rows="issues" empty="No findings for this valuation date.">
-        <template #severity="{ row }">
-          <UiPill :tone="severityTone(row.severity)">{{ row.severity.toLowerCase() }}</UiPill>
-        </template>
-        <template #checkCode="{ row }">{{ checkLabel(row.checkCode) }}</template>
-        <template #instrument="{ row }">
-          {{ row.instrument }}
-          <div class="muted small">{{ row.custodian }}</div>
-        </template>
-      </UiTable>
-    </UiCard>
-
-    <template v-else-if="tab === 'report'">
-      <UiCard
-        title="Generate a monthly report"
-        hint="Figures are computed in SQL. The wording is checked against them before it is saved."
+    <div class="stack">
+      <UiBanner
+        v-if="blocking.length"
+        tone="warning"
+        title="Provisional valuation"
+        :body="`${blocking.length} open finding${blocking.length === 1 ? '' : 's'} affect${blocking.length === 1 ? 's' : ''} this valuation.`"
       >
-        <div v-if="auth.canWrite" class="row end">
-          <UiSelect v-model="period" label="Month-end" :options="data.dates.map((d) => ({ value: d, label: d }))" />
-          <UiButton variant="primary" :loading="generating" @click="generate">
-            {{ generating ? 'Generating…' : 'Generate report' }}
-          </UiButton>
-        </div>
-        <p v-else class="muted">Your role is read-only.</p>
-        <p v-if="reportError" class="error" role="alert">{{ reportError }}</p>
-      </UiCard>
+        <template #actions><UiButton variant="ghost" @click="tab = 'quality'">Review</UiButton></template>
+      </UiBanner>
 
-      <p v-if="!reportData?.reports.length" class="muted">No reports yet.</p>
-      <UiCard v-for="report in reportData?.reports ?? []" :key="report.id" :title="`Report for ${report.period}`">
-        <template #actions>
-          <UiPill v-if="report.guardPassed" tone="ok">Figures verified</UiPill>
-          <UiPill v-else tone="crit">Check failed · do not distribute</UiPill>
-        </template>
-        <p class="muted small">
-          {{ report.generator === 'template' ? 'Standard template' : `Written by ${report.generator}` }} ·
-          {{ report.createdBy }} · {{ dateTime(String(report.createdAt)) }}
-        </p>
-        <p v-if="!report.guardPassed" class="error">
-          <span v-if="unknownNumbers(report.guardNotes).length">
-            Figures not found in the data: {{ unknownNumbers(report.guardNotes).join(', ') }}.
-          </span>
-          <span v-else>The text does not mention the open data-quality findings.</span>
-        </p>
-        <p class="narrative">{{ report.narrative }}</p>
-      </UiCard>
-    </template>
-
-    <template v-else>
-      <UiCard
-        title="Ask about this portfolio"
-        hint="Answers come from fixed database queries scoped to this client. The assistant cannot run its own SQL."
-      >
-        <form class="row end" @submit.prevent="ask()">
-          <UiField
-            v-model="question"
-            label="Question"
-            hide-label
-            placeholder="For example: what is the USD exposure?"
-            :maxlength="500"
+      <template v-if="tab === 'overview'">
+        <div class="grid-4">
+          <UiStatCard label="Net asset value" :value="num(current?.navChf, 0)" unit="CHF" />
+          <UiStatCard
+            label="Month"
+            :value="pct(current?.periodReturn)"
+            :tone="returnTone(current?.periodReturn)"
+            sub="Flow-adjusted"
           />
-          <UiButton type="submit" variant="primary" :loading="asking">{{ asking ? 'Asking…' : 'Ask' }}</UiButton>
-        </form>
-        <div class="row suggestions">
-          <UiButton v-for="s in suggestions" :key="s" size="sm" @click="ask(s)">{{ s }}</UiButton>
+          <UiStatCard
+            label="Year to date"
+            :value="pct(current?.ytdReturn)"
+            :tone="returnTone(current?.ytdReturn)"
+            sub="Chain-linked"
+          />
+          <UiStatCard label="Net flow, month" :value="num(current?.netFlowChf, 0)" unit="CHF" />
         </div>
-        <p v-if="askError" class="error" role="alert">{{ askError }}</p>
-      </UiCard>
 
-      <UiCard v-if="answer" title="Answer">
-        <template #actions>
-          <UiPill tone="info">{{ answer.mode === 'ai' ? 'AI model' : 'Built-in, no AI provider' }}</UiPill>
-        </template>
-        <p class="narrative">{{ answer.answer }}</p>
-        <p class="muted small sources">
-          Valuation date {{ answer.asOf }}<span v-if="answer.queries.length"> · queries run:</span>
-          <code v-for="(q, i) in answer.queries" :key="i">{{ q }}</code>
-        </p>
-      </UiCard>
-    </template>
-  </div>
+        <UiCard pad="lg">
+          <UiSectionHeader title="Net asset value, month-end, CHF m" />
+          <UiLineChart :series="navSeries" :labels="navLabels" :height="240" :baseline-zero="false" />
+        </UiCard>
+
+        <div class="grid-3">
+          <UiCard v-for="b in breakdowns" :key="b.title" pad="lg">
+            <UiSectionHeader :title="b.title" />
+            <UiStackedBar :segments="b.segments" :height="12" />
+            <dl class="kv-grid alloc">
+              <template v-for="row in b.rows" :key="row.label">
+                <dt><span class="swatch" :style="{ background: row.color }" />{{ row.label }}</dt>
+                <dd class="tnum">
+                  {{ row.share }}
+                  <div class="small">{{ row.detail }}</div>
+                </dd>
+              </template>
+            </dl>
+          </UiCard>
+        </div>
+      </template>
+
+      <div v-else-if="tab === 'positions'">
+        <UiDataTable
+          :columns="positionColumns"
+          :rows="data.positions"
+          :row-key="(_row, index) => index"
+          empty-text="No positions."
+        >
+          <template #cell-instrument="{ row }">
+            {{ row.instrument }}
+            <div class="small">{{ row.isin ?? 'no ISIN' }} · {{ row.currency }}</div>
+          </template>
+          <template #cell-assetClass="{ row }">{{ assetClass(row.assetClass) }}</template>
+          <template #cell-custodian="{ row }">
+            {{ row.custodian }}
+            <div class="small">{{ row.account }}</div>
+          </template>
+          <template #cell-quantity="{ row }"><span class="tnum">{{ num(row.quantity, 0) }}</span></template>
+          <template #cell-price="{ row }"><span class="tnum">{{ num(row.price) }}</span></template>
+          <template #cell-marketValueChf="{ row }">
+            <span v-if="row.marketValueChf !== null" class="tnum">{{ num(row.marketValueChf, 0) }}</span>
+            <UiPill v-else tone="error">not valued</UiPill>
+          </template>
+          <template #cell-weight="{ row }"><span class="tnum">{{ pct(row.weight, false) }}</span></template>
+        </UiDataTable>
+      </div>
+
+      <div v-else-if="tab === 'quality'">
+        <UiDataTable
+          :columns="issueColumns"
+          :rows="issues"
+          :row-key="(_row, index) => index"
+          empty-text="No findings for this valuation date."
+          empty-icon="check-circle"
+        >
+          <template #cell-severity="{ row }">
+            <UiPill :tone="severityTone(row.severity)" dot>{{ row.severity.toLowerCase() }}</UiPill>
+          </template>
+          <template #cell-checkCode="{ row }">{{ checkLabel(row.checkCode) }}</template>
+          <template #cell-instrument="{ row }">
+            {{ row.instrument }}
+            <div class="small">{{ row.custodian }}</div>
+          </template>
+        </UiDataTable>
+      </div>
+
+      <template v-else-if="tab === 'report'">
+        <UiCard pad="lg">
+          <UiSectionHeader title="Generate a monthly report" />
+          <p class="small hint">
+            Figures are computed in SQL. The wording is checked against them before it is saved.
+          </p>
+          <div v-if="auth.canWrite" class="row end">
+            <FormSelect
+              v-model="period"
+              label="Month-end"
+              :options="data.dates.map((d) => ({ value: d, label: d }))"
+            />
+            <UiButton icon="file-text" :loading="generating" @click="generate">
+              {{ generating ? 'Generating…' : 'Generate report' }}
+            </UiButton>
+          </div>
+          <p v-else class="small">Your role is read-only.</p>
+          <UiInlineError :message="reportError" />
+        </UiCard>
+
+        <UiEmptyState v-if="!reportData?.reports.length" card icon="file-text" title="No reports yet" />
+        <UiCard
+          v-for="report in reportData?.reports ?? []"
+          :key="report.id"
+          pad="lg"
+          :accent="report.guardPassed ? 'success' : 'error'"
+        >
+          <UiSectionHeader :title="`Report for ${report.period}`">
+            <template #actions>
+              <UiPill v-if="report.guardPassed" tone="success" icon="check">Figures verified</UiPill>
+              <UiPill v-else tone="error" icon="alert-triangle">Check failed · do not distribute</UiPill>
+            </template>
+          </UiSectionHeader>
+          <p class="small">
+            {{ report.generator === 'template' ? 'Standard template' : `Written by ${report.generator}` }} ·
+            {{ report.createdBy }} · {{ dateTime(String(report.createdAt)) }}
+          </p>
+          <UiInlineError v-if="!report.guardPassed">
+            <span v-if="unknownNumbers(report.guardNotes).length">
+              Figures not found in the data: {{ unknownNumbers(report.guardNotes).join(', ') }}.
+            </span>
+            <span v-else>The text does not mention the open data-quality findings.</span>
+          </UiInlineError>
+          <p class="narrative">{{ report.narrative }}</p>
+        </UiCard>
+      </template>
+
+      <template v-else>
+        <UiCard pad="lg">
+          <UiSectionHeader title="Ask about this portfolio" />
+          <p class="small hint">
+            Answers come from fixed database queries scoped to this client. The assistant cannot run its own SQL.
+          </p>
+          <form class="row end" @submit.prevent="ask()">
+            <FormField
+              v-model="question"
+              label="Question"
+              hide-label
+              placeholder="For example: what is the USD exposure?"
+              :maxlength="500"
+            />
+            <UiButton type="submit" icon="send" :loading="asking">{{ asking ? 'Asking…' : 'Ask' }}</UiButton>
+          </form>
+          <div class="suggestions">
+            <UiPill v-for="s in suggestions" :key="s" tone="outline" @click="ask(s)">{{ s }}</UiPill>
+          </div>
+          <UiInlineError :message="askError" />
+        </UiCard>
+
+        <UiCard v-if="answer" pad="lg">
+          <UiSectionHeader title="Answer">
+            <template #actions>
+              <UiPill tone="info">{{ answer.mode === 'ai' ? 'AI model' : 'Built-in, no AI provider' }}</UiPill>
+            </template>
+          </UiSectionHeader>
+          <p class="narrative">{{ answer.answer }}</p>
+          <p class="small sources">
+            Valuation date {{ answer.asOf }}<span v-if="answer.queries.length"> · queries run:</span>
+            <code v-for="(q, i) in answer.queries" :key="i" class="mono">{{ q }}</code>
+          </p>
+        </UiCard>
+      </template>
+    </div>
+  </UiPage>
 </template>
 
 <style scoped>
-.back {
-  font-size: 0.9rem;
-}
-
-.small {
-  font-size: 0.82rem;
-}
-
-.notice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
 .end {
   align-items: flex-end;
 }
 
-.suggestions {
-  margin-top: 12px;
-  gap: 8px;
+.hint {
+  margin-bottom: var(--space-s);
 }
 
-.error {
-  margin-top: 8px;
-  color: var(--crit);
-  font-size: 0.9rem;
+.alloc {
+  margin-top: var(--space-s);
+  grid-template-columns: 1fr auto;
+}
+
+.alloc dt {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+}
+
+.alloc dd {
+  text-align: right;
+}
+
+.alloc dd .small {
+  white-space: nowrap;
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-s);
 }
 
 .narrative {
-  margin-top: 10px;
+  margin-top: var(--space-s);
   max-width: 72ch;
   white-space: pre-line;
 }
 
 .sources {
-  margin-top: 12px;
+  margin-top: var(--space-s);
 }
 
-code {
-  margin-left: 6px;
-  font-family: var(--mono);
-  font-size: 0.82rem;
+.sources code {
+  margin-left: var(--space-xs);
 }
 </style>

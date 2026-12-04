@@ -1,4 +1,7 @@
 <script setup lang="ts">
+// Plain text field. The component library's own input is not vendored here
+// (see app/components/ui/README.md), so this stays a small local component
+// styled with the library's tokens.
 const model = defineModel<string>({ required: true })
 withDefaults(
   defineProps<{
@@ -17,7 +20,7 @@ const id = useId()
 
 <template>
   <div class="field">
-    <label :for="id" :class="{ 'sr-only': hideLabel }">{{ label }}</label>
+    <label :for="id" :class="{ 'sr-only': hideLabel }"><UiInputLabel :label="label" :required="required" /></label>
     <input
       :id="id"
       v-model="model"
@@ -34,29 +37,30 @@ const id = useId()
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-xxs);
   flex: 1;
   min-width: 0;
 }
 
-label {
-  font-size: 0.9rem;
-  font-weight: 550;
-  color: var(--text-2);
-}
-
 input {
   width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
+  height: var(--ctl-m);
+  padding: 0 var(--space-s);
+  border: 1px solid var(--neu-25);
+  border-radius: var(--radius-s);
+  background: var(--sur);
+  color: var(--neu);
   font: inherit;
+  transition: border-color var(--transition);
+}
+
+input:focus-visible {
+  outline: none;
+  border-color: var(--pri);
 }
 
 input::placeholder {
-  color: var(--text-3);
+  color: var(--neu-50);
 }
 
 .sr-only {

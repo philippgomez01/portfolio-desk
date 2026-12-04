@@ -1,5 +1,8 @@
 <script setup lang="ts">
 const auth = useAuthStore()
+const route = useRoute()
+
+const onClients = computed(() => route.path === '/' || route.path.startsWith('/clients'))
 
 async function signOut() {
   await auth.logout()
@@ -9,21 +12,31 @@ async function signOut() {
 
 <template>
   <div class="shell">
-    <header class="bar">
-      <div class="bar-inner">
-        <NuxtLink to="/" class="brand">Portfolio Desk</NuxtLink>
-        <nav class="nav" aria-label="Main">
-          <NuxtLink to="/">Clients</NuxtLink>
-          <NuxtLink to="/quality">Data quality</NuxtLink>
-          <NuxtLink v-if="auth.canSeeAudit" to="/audit">Audit log</NuxtLink>
-        </nav>
-        <div v-if="auth.user" class="who">
-          <span class="who-name">{{ auth.user.name }}</span>
-          <UiPill tone="info">{{ auth.user.role.toLowerCase() }}</UiPill>
-          <UiButton variant="ghost" size="sm" @click="signOut">Sign out</UiButton>
+    <UiSidebar mobile="sheet" mobile-label="Portfolio Desk">
+      <template #top>
+        <UiSidebarHeader title="Portfolio Desk" meta="Multi-family office" icon="briefcase" />
+      </template>
+
+      <UiSidebarSection label="Desk" />
+      <UiSidebarLink to="/" icon="clients" label="Clients" :active="onClients" />
+      <UiSidebarLink to="/quality" icon="shield" label="Data quality" :active="route.path === '/quality'" />
+      <UiSidebarLink
+        v-if="auth.canSeeAudit"
+        to="/audit"
+        icon="history"
+        label="Audit log"
+        :active="route.path === '/audit'"
+      />
+
+      <template v-if="auth.user" #foot>
+        <div class="who">
+          <span class="who-name small">{{ auth.user.name }}</span>
+          <UiPill size="sm" tone="info">{{ auth.user.role.toLowerCase() }}</UiPill>
         </div>
-      </div>
-    </header>
+        <UiSidebarLink icon="logout" label="Sign out" @click="signOut" />
+      </template>
+    </UiSidebar>
+
     <main class="main">
       <slot />
     </main>
@@ -31,84 +44,42 @@ async function signOut() {
 </template>
 
 <style scoped>
-.bar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+/* No top bar in this app: the sidebar spans the full height. */
+.shell {
+  --topbar-h: 0px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 100vh;
 }
 
-.bar-inner {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 0 20px;
-  height: 54px;
-}
-
-.brand {
-  font-weight: 650;
-  color: var(--text);
-  white-space: nowrap;
-}
-
-.nav {
-  display: flex;
-  gap: 4px;
-  flex: 1;
+.main {
   min-width: 0;
-  overflow-x: auto;
 }
 
-.nav a {
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  color: var(--text-2);
-  white-space: nowrap;
-}
-
-.nav a:hover {
-  background: var(--surface-2);
-  text-decoration: none;
-}
-
-.nav a.router-link-exact-active {
-  color: var(--text);
-  background: var(--surface-2);
+/* Links are full width plus an inline margin; without this the nav shows a horizontal scrollbar. */
+.shell :deep(.ui-sidebar-nav) {
+  overflow-x: hidden;
 }
 
 .who {
   display: flex;
   align-items: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-s);
 }
 
 .who-name {
-  color: var(--text-2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.main {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 28px 20px 64px;
-}
-
-@media (max-width: 640px) {
-  .who-name {
-    display: none;
-  }
-
-  .bar-inner {
-    gap: 12px;
-    padding: 0 16px;
-  }
-
-  .main {
-    padding: 20px 16px 48px;
+@media (max-width: 720px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
   }
 }
 </style>

@@ -75,6 +75,8 @@ Then [`tests/integration/sql.test.ts`](tests/integration/sql.test.ts): the views
 
 **It works without AI.** With no API key the report uses the template and questions use a keyword matcher. Month-end does not depend on a third party being up.
 
+**The UI is built from my own component library.** Sidebar, tables, cards, charts and pills are a subset of a library I wrote for my other tools, copied into [`app/components/ui`](app/components/ui/README.md). All colours derive from seven values in one file, for light and dark mode.
+
 ## Run it locally
 
 Requires Node 22, pnpm and Docker.

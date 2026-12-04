@@ -1,0 +1,1173 @@
+/* ═══════════════════════════════════════════════════════════════════
+   ui-kit base.css — STRUKTUR-TOKENS + KOMPONENTEN-SUPPORT-CSS
+   Gesynct aus ~/claude-projects/ui-kit — NICHT im Tool-Repo editieren.
+   Farben/Fonts kommen aus der Tool-eigenen ui-theme.css (Template:
+   ui-kit/theme/template.css). Dieses File ist in allen Tools identisch.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ═══════════════════════════════════════════════════════════════════
+   FARBSYSTEM: 7 FAMILIEN × 4 STUFEN (docs/brand-style-guide.md)
+     --pri      Primary  — CTAs und aktive Zustände, sparsam
+     --sur      Surface  — Hintergründe und Karten (deckend)
+     --neu      Neutral  — Texte, Icons, Rahmen
+     --info  --success  --warning  --error   — Status
+   Jede Familie: 100 % (Grundwert) · -75 · -50 · -25 (Deckkraft). STRIKT nur
+   diese 4 Stufen — keine Zwischenstufen. Ein Tool setzt pro Modus NUR die
+   7 Grundwerte; die Stufen leitet das Kit ab (Block «Ableitungen»).
+   `:where()` = Spezifität 0 → jede Tool-Regel gewinnt, egal in welcher
+   Reihenfolge die CSS-Dateien geladen werden.
+   Text auf Farbe (Primary-Knopf, Error-Fläche …) ist immer --sur.
+   Text ist immer --neu; Hierarchie nur über Grösse/Weight (keine muted-Variablen).
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* 1 · Grundwerte HELL */
+:where(:root) {
+  /* DEPRECATED, Übergang: alte Brand-Inputs. Setzt ein Tool sie noch, folgen die
+     Grundwerte ihnen. Neue Tools setzen direkt --pri/--neu/… */
+  --brand-primary: #1f2937;
+  --brand-ink: #0e1010;
+  --brand-success: #236b5b;
+  --brand-warning: #a77516;
+  --brand-danger: #9a3a2a;
+  --brand-info: #0a5a8a;
+
+  /* Die 7 Grundwerte */
+  --pri: var(--brand-primary);
+  --sur: #fff;
+  --neu: var(--brand-ink);
+  --info: var(--brand-info);
+  --success: var(--brand-success);
+  --warning: var(--brand-warning);
+  --error: var(--brand-danger);
+
+  /* Schrift-Rollen. Ein Tool setzt meist nur heading, paragraph, code;
+     die übrigen erben (gleiches Element :root → Tool-Override in :root wirkt mit). */
+  --font-heading: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-paragraph: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-code: ui-monospace, SFMono-Regular, Menlo, 'Fira Code', monospace;
+  --font-subheading: var(--font-heading);
+  --font-blockquote: var(--font-paragraph);
+  --font-buttons: var(--font-paragraph);
+  --font-nav: var(--font-paragraph);
+  --font-label: var(--font-paragraph);
+  --font-value: var(--font-paragraph);
+  /* DEPRECATED, Übergang: alte Schrift-Namen */
+  --font-display: var(--font-heading);
+  --font-sans: var(--font-paragraph);
+  --font-mono: var(--font-code);
+
+  /* Seitenwrapper (UiPage) */
+  --page-pad-x: var(--space-xl);
+  --page-pad-y: var(--space-l);
+  --page-max-w: 1120px;
+  --page-max-w-narrow: 720px;
+  --page-max-w-wide: 1440px;
+
+  /* DEPRECATED, Übergang: Typo-Rollen. Grösse/Familie zeigen auf die Stufen des Typografie-Systems (Block «TYPOGRAFIE»),
+     -lh/-tracking sind feste Altwerte (Kit liest sie nicht; Zeilenhöhe/Laufweite setzen die Stil-Klassen fest).
+     -weight ebenfalls deprecated (feste Altwerte): Gewicht setzen die Stil-Klassen; Kit liest nur noch --type-eyebrow-weight. */
+  --type-display-family: var(--font-heading); --type-display-size: var(--h-xl); --type-display-weight: 600; --type-display-lh: 1.05; --type-display-tracking: -1.4px;
+  --type-h1-family: var(--font-heading); --type-h1-size: var(--h-m); --type-h1-weight: 600; --type-h1-lh: 1.1; --type-h1-tracking: -0.8px;
+  --type-h2-family: var(--font-heading); --type-h2-size: var(--h-s); --type-h2-weight: 600; --type-h2-lh: 1.15; --type-h2-tracking: -0.5px;
+  --type-h3-family: var(--font-heading); --type-h3-size: var(--h-xs); --type-h3-weight: 600; --type-h3-lh: 1.25; --type-h3-tracking: -0.3px;
+  --type-title-family: var(--font-heading); --type-title-size: var(--h-xs); --type-title-weight: 600; --type-title-lh: 1.2; --type-title-tracking: -0.3px;   /* Seitentitel (UiPage) */
+  --type-section-family: var(--font-subheading); --type-section-size: var(--sh-m); --type-section-weight: 600; --type-section-lh: 1.3; --type-section-tracking: -0.2px; /* Abschnittstitel */
+  --type-body-family: var(--font-paragraph); --type-body-size: var(--p-l); --type-body-weight: 400; --type-body-lh: 1.55; --type-body-tracking: 0;
+  --type-label-family: var(--font-label); --type-label-size: var(--p-lbl); --type-label-weight: 500; --type-label-lh: 1.4; --type-label-tracking: 0;
+  --type-caption-family: var(--font-paragraph); --type-caption-size: var(--p-xs); --type-caption-weight: 500; --type-caption-lh: 1.4; --type-caption-tracking: 0;
+  --type-eyebrow-family: var(--font-label); --type-eyebrow-size: var(--p-xxs); --type-eyebrow-weight: 600; --type-eyebrow-lh: 1.3; --type-eyebrow-tracking: 0.12em;
+
+  /* ═══ STIL-VERTRAG (theme/stil-vertrag.json, docs/brand-style-guide.md «Stil-Vertrag») ═══
+     Gleiche Namen in Tools und Kunden-Websites; Kit-Code liest nur diese Namen. */
+
+  /* Abstand */
+  --space-xxxs: 2px;
+  --space-xxs: 4px;
+  --space-xs: 8px;
+  --space-s: 12px;
+  --space-m: 16px;
+  --space-l: 24px;
+  --space-xl: 32px;
+  --space-xxl: 48px;
+  --space-xxxl: 64px;
+  --space-xxxxl: 96px;
+  /* Symbol-Grösse */
+  --icon-s: 16px;
+  --icon-m: 20px;
+  --icon-l: 24px;
+  /* Bewegung */
+  --dur-s: 120ms;
+  --dur-m: 200ms;
+  --dur-l: 320ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  /* Ecken + Bedien-Höhe: der Standardwert steht noch am alten Namen (Tool-Themes setzen ihn dort), der Vertrags-Name
+     folgt ihm. Ein Tool setzt künftig den Vertrags-Namen — er gewinnt, und der alte Name folgt (Block «Alt ↔ neu»). */
+  --radius-s: var(--border-radius-sm);
+  --radius-m: var(--border-radius);
+  --radius-l: var(--border-radius-lg);
+  --radius-pill: var(--border-radius-pill);
+  --ctl-xs: var(--control-h-xs);
+  --ctl-s: var(--control-h-sm);
+  --ctl-m: var(--control-h);
+  --ctl-l: 50px;
+  --ctl-touch: var(--control-h-touch);
+
+  /* ── DEPRECATED, Übergang: alte Namen → Vertrag (nicht neu verwenden) ── */
+  --spacing-3xs: var(--space-xxxs);
+  --spacing-xxs: var(--space-xxs);
+  --spacing-sm: var(--space-xs);
+  --spacing-sm2: var(--space-s);
+  --spacing-md: var(--space-m);
+  --spacing-lg: var(--space-l);
+  --spacing-xl: var(--space-xl);
+  --spacing-2xl: var(--space-xxl);
+  --spacing-3xl: var(--space-xxxl);
+  /* Zwischenwerte ohne Vertrags-Namen: behalten ihren Wert, neue Stellen benutzen sie nicht. */
+  --spacing-xs: 6px;
+  --spacing-md2: 20px;
+  --duration-fast: var(--dur-s);
+  --duration-base: var(--dur-m);
+  --duration-slow: var(--dur-l);
+  --ease-standard: var(--ease);
+  --radius-sm: var(--radius-s);
+  --radius-md: var(--radius-m);
+  --radius-lg: var(--radius-l);
+  --border-radius-md: var(--radius-m);
+  --space-1: var(--space-xxs);
+  --space-2: var(--space-xs);
+  --space-3: var(--space-s);
+  --space-4: var(--space-m);
+  --font-weight-normal: var(--font-weight-regular);
+}
+
+/* 1 · Grundwerte DUNKEL — aus denselben Werten abgeleitet: ein Tool, das nichts setzt,
+   bekommt ein stimmiges Dunkel; eigene Werte im Tool-Dark-Block gewinnen. */
+:where([data-theme='dark']) {
+  --pri: color-mix(in oklab, var(--brand-primary) 62%, #fff);
+  --sur: color-mix(in oklab, var(--brand-primary) 9%, #111115);
+  --neu: #f1f1f4;
+  --info: color-mix(in oklab, var(--brand-info) 60%, #fff);
+  --success: color-mix(in oklab, var(--brand-success) 60%, #fff);
+  --warning: color-mix(in oklab, var(--brand-warning) 60%, #fff);
+  --error: color-mix(in oklab, var(--brand-danger) 60%, #fff);
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 2px 10px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.6);
+}
+
+/* 2 · Ableitungen — EINMAL zentral, aber auf :root UND jedem [data-theme]-Element deklariert:
+   eine Custom Property mit var() wird dort aufgelöst, wo sie deklariert ist. Sässe sie nur
+   auf :root, bekäme ein tieferes [data-theme='dark'] (Vorschau, Onboarding) die hellen Stufen. */
+:where(:root, [data-theme]) {
+  --pri-75: color-mix(in srgb, var(--pri) 75%, transparent);
+  --pri-50: color-mix(in srgb, var(--pri) 50%, transparent);
+  --pri-25: color-mix(in srgb, var(--pri) 25%, transparent);
+  --sur-75: color-mix(in srgb, var(--sur) 75%, transparent);
+  --sur-50: color-mix(in srgb, var(--sur) 50%, transparent);
+  --sur-25: color-mix(in srgb, var(--sur) 25%, transparent);
+  --neu-75: color-mix(in srgb, var(--neu) 75%, transparent);
+  --neu-50: color-mix(in srgb, var(--neu) 50%, transparent);
+  --neu-25: color-mix(in srgb, var(--neu) 25%, transparent);
+  --info-75: color-mix(in srgb, var(--info) 75%, transparent);
+  --info-50: color-mix(in srgb, var(--info) 50%, transparent);
+  --info-25: color-mix(in srgb, var(--info) 25%, transparent);
+  --success-75: color-mix(in srgb, var(--success) 75%, transparent);
+  --success-50: color-mix(in srgb, var(--success) 50%, transparent);
+  --success-25: color-mix(in srgb, var(--success) 25%, transparent);
+  --warning-75: color-mix(in srgb, var(--warning) 75%, transparent);
+  --warning-50: color-mix(in srgb, var(--warning) 50%, transparent);
+  --warning-25: color-mix(in srgb, var(--warning) 25%, transparent);
+  --error-75: color-mix(in srgb, var(--error) 75%, transparent);
+  --error-50: color-mix(in srgb, var(--error) 50%, transparent);
+  --error-25: color-mix(in srgb, var(--error) 25%, transparent);
+
+  /* Benannte Rollen (keine eigenen Farben, nur Kombinationen der Familien) */
+  --bg-base: color-mix(in srgb, var(--neu) 25%, var(--sur));   /* Seitengrund: Surface + deckender Neutral-25-Schleier */
+  --color-focus: var(--pri);                                    /* Tool darf eine eigene Fokusfarbe setzen */
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--color-focus) 25%, transparent);
+  --focus-ring-input: 0 0 0 3px color-mix(in srgb, var(--color-focus) 25%, transparent);
+  --field-label-color: var(--neu);
+  --field-value-color: var(--neu);
+  --field-placeholder-color: var(--neu);
+  --field-border-color: var(--neu-50);
+
+  /* Schatten-Vertrag (Werte hell oben in :root, dunkel im Dunkel-Block; dort stehen sie noch am alten Namen). */
+  --shadow-s: var(--shadow-sm);
+  --shadow-m: var(--shadow-md);
+  --shadow-l: var(--shadow-lg);
+
+  /* Medien-Flächen (Anruf, Video, Lightbox, Modal-Scrim): immer dunkel, in beiden Modi — aus --neu/--sur abgeleitet.
+     `black`/`white` sind nur die Mischpole, damit auch ein helles --neu (Dunkelmodus) eine dunkle Bühne ergibt. */
+  --media-bg: color-mix(in srgb, var(--neu) 8%, black);
+  --on-media: color-mix(in srgb, var(--sur) 4%, white);
+  --media-panel: color-mix(in srgb, var(--on-media) 8%, var(--media-bg));
+  --media-panel-2: color-mix(in srgb, var(--on-media) 12%, var(--media-bg));
+  --media-fill: color-mix(in srgb, var(--on-media) 12%, transparent);
+  --media-fill-hover: color-mix(in srgb, var(--on-media) 24%, transparent);
+  --media-line: color-mix(in srgb, var(--on-media) 14%, transparent);
+  --media-line-strong: color-mix(in srgb, var(--on-media) 35%, transparent);
+  --media-scrim: color-mix(in srgb, var(--media-bg) 55%, transparent);
+  --media-scrim-strong: color-mix(in srgb, var(--media-bg) 75%, transparent);
+  --color-star: var(--warning);
+
+  /* ── DEPRECATED, Übergang: alte Farbnamen → neues System. Nicht mehr verwenden;
+     Migration: node scripts/migrate-color-tokens.mjs <repo> --steps ── */
+  --color-primary: var(--pri);
+  --color-primary-hover: var(--pri-75);
+  --color-secondary: var(--neu);
+  --color-accent: var(--pri-25);
+  --color-accent-soft: var(--pri-25);
+  --color-accent-deep: var(--pri-50);
+  --bg-active: var(--pri-25);
+  --text-active: var(--pri);
+  --chart-1: var(--pri);
+  --chart-2: var(--pri-75);
+  --chart-3: var(--pri-50);
+  --chart-4: var(--pri-25);
+  --text-ink: var(--neu);
+  --text-primary: var(--neu);
+  --text-hover: var(--neu);
+  --border-color: var(--neu-25);
+  --border-soft: var(--neu-25);
+  /* Flächen-Rollen (Default = bisheriger Look; Tools dürfen umfärben, z.B. --fill-hover: var(--pri-25)) */
+  --fill-hover: var(--neu-25);
+  --fill-muted: var(--neu-25);
+  --fill-track: var(--neu-25);
+  --bg-hover: var(--fill-hover);
+  --bg-muted: var(--fill-muted);
+  --neutral-25: var(--neu-25);
+  --border-2: var(--neu-50);
+  --bg-paper: var(--sur);
+  --bg-surface: var(--sur);
+  --bg-elevated: var(--sur);
+  --text-on-primary: var(--sur);
+  --text-on-danger: var(--sur);
+  --text-on-success: var(--sur);
+  --text-on-warning: var(--sur);
+  --color-on-primary: var(--sur);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-25);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-25);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-25);
+  --color-danger: var(--error);
+  --color-danger-soft: var(--error-25);
+  --bg-overlay: var(--media-scrim);
+  --overlay-scrim: var(--media-scrim);
+  --text-on-scrim: var(--on-media);
+  --color-white: var(--on-media);
+}
+
+:root {
+  /* ── Formularfelder (UiInput) — pro Tool überschreibbar ── */
+  /* Label-Spalte der Tabellen-Felder (UiFieldRows/layout="row"): überall gleich breit; schrumpft nur in schmalen Containern. */
+  --field-rows-label-default: min(160px, 40%);
+  /* Raster der Tabellenzeile (UiFieldRows): ALLE Varianten (settle-Zeile, UiInput type="list", Öffnungszeiten, UiFieldRow) nutzen diese Werte. */
+  --fr-row-pad: 2px;                                        /* Zeilen-Innenabstand oben/unten */
+  --fr-shell-pad: 2px;                                      /* Rahmen-Puffer um das offene Feld (wrap-shell) */
+  --fr-unit-h: calc(var(--ctl-s) + 2 * var(--fr-shell-pad)); /* eine (Unter-)Zeile = Feld + Puffer */
+  --fr-text-indent: calc(var(--space-m) + 1px);          /* Werttext = Text im offenen Feld (Ctrl-Einzug + 1px Rahmen) */
+  --ui-inset-x: calc(var(--space-m) + 1px);             /* gemeinsame Textkante: Auswahlkarte (Rahmen + Padding), Zeilen, Radio-Innenkante rechts */
+  --fr-multiline-pad: var(--spacing-xs);                    /* mehrzeilige Werte: Abstand zur ersten Textzeile */
+  --fr-value-lh: var(--lh-snug);                            /* Zeilenhöhe des Werttexts mehrzeiliger Zeilen */
+  --fr-label-top-pad: var(--fr-multiline-pad);              /* Label oben-ausgerichtet: Abstand zur Zeilenoberkante (= Wert-Abstand) */
+  --fr-label-lh: calc(var(--p-l) * var(--fr-value-lh)); /* Label-Zeilenbox = Zeilenbox des Werts → gleiche Textlinie */
+  --field-label-weight: 500;
+  --field-value-weight: 500;
+
+  /* ── Radius (alte Namen = Eingang von --radius-*) ── */
+  --border-radius: 10px;
+  --border-radius-sm: 8px;
+  --border-radius-lg: 14px;
+  --border-radius-pill: 999px;
+
+  /* ── Control height — the one height every inline form control shares
+     (UiButton, UiIconButton, UiInput's field shell, UiInputSegmentedPicker)
+     so they line up in a row instead of drifting via independently-tuned
+     padding. Deliberately a single value, not a size scale: per-instance
+     size variants were the recurring root cause of accidental height drift
+     (a consuming app's local CSS collision on a leftover size-variant class
+     silently overrode the shared height). */
+  --control-h: 42px;
+  --control-h-sm: 34px;
+  /* Opt-in-Grössen (`UiInput size="sm"` / `size="touch"`, `UiButton size="touch"`): Werkzeugleiste ~28px, Tablet/Touch ≥60px + 24px Schrift. */
+  --control-h-xs: 28px;
+  --control-h-touch: 60px;
+  --font-size-touch: 1.5rem;   /* 24px — nur für Touch-Grösse */
+
+  /* ── Shadows (neutral defaults — Tool-Theme darf überschreiben) ── */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 22, 0.04);
+  --shadow-md: 0 2px 6px rgba(15, 23, 22, 0.06), 0 1px 2px rgba(15, 23, 22, 0.04);
+  --shadow-lg: 0 10px 30px rgba(15, 23, 22, 0.08), 0 2px 8px rgba(15, 23, 22, 0.04);
+
+  /* ── Text-Tokens: Komponenten und Tools schreiben nie rohe px/rem/Zahlen für font-size,
+     font-weight, line-height, letter-spacing oder font-family (Test tests/ui-text-tokens.test.mjs,
+     Tool-Lint scripts/lint-text-tokens.mjs). Grössen + Zeilenhöhen: Block «TYPOGRAFIE». */
+  /* DEPRECATED, Übergang: alte Grössen-Skala → Stufen des Typografie-Systems (Block «TYPOGRAFIE»).
+     Kit-Code liest sie nicht mehr (Test tests/ui-type-system.test.mjs). */
+  --font-size-3xs: var(--p-xxs);
+  --font-size-2xs: var(--p-xxs);
+  --font-size-xs: var(--p-xs);
+  --font-size-sm: var(--p-s);
+  --font-size-md: var(--p-m);
+  --font-size-base: var(--p-l);
+  --font-size-md2: var(--p-xl);
+  --font-size-lg: var(--p-xxl);
+  --font-size-lg2: var(--h-xxs);
+  --font-size-xl: var(--h-xs);
+  --font-size-2xl: var(--h-s);
+  --font-size-3xl: var(--h-m);
+  --font-size-display: var(--h-xl);
+  --font-size-rel: 0.9em;      /* relativ zum Eltern-Text (Untertext in Inline-Elementen) */
+
+  /* Gewichte NUR für Kit-interne Komponenten (Bedienelemente, Badges, Zellen) — NICHT für Text-Stile:
+     das Gewicht eines Text-Stils steht in seiner Stufe (--<stufe>-weight). */
+  --font-weight-light: 300;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+
+  /* Feste Kit-Zeilenhöhen für Kit-interne Zwecke (Bedienelemente, Listen, Badges). Typografie-Stile setzen
+     ihre Zeilenhöhe je Stufe (--<stufe>-lh), es gibt keine Familien-Variablen. */
+  --lh-none: 1;
+  --lh-tight: 1.2;
+  --lh-snug: 1.35;
+  --lh-normal: 1.5;
+
+  --tracking-tight: -0.02em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.04em;
+  --tracking-wider: 0.08em;
+  --tracking-caps: 0.12em;
+
+  /* ── Motion (Dauer + Verlauf: Vertrag --dur-*, --ease oben) ── */
+  --transition: 150ms ease;
+  /* Fallback MIT Einheit: ein unitless `0` macht jedes calc() ungültig. */
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+  /* Mobile Tab-Bar (UiAppRail, UiHubSheetNav): Reihe 56px, Inhalt (Icon 24 + Label)
+     mittig → oben und unten je ~9px Luft. Unten NICHT die volle Safe-Area (34px auf
+     iPhones) — der Home-Indicator sitzt in deren unterstem Drittel; wir lassen nur so
+     viel frei, dass das Label sauber darüber steht (Abstand Label→Indicator ≈ Abstand
+     Haarlinie→Icon). Ohne Safe-Area (Android, Desktop) = 0. */
+  --tabbar-row-h: 56px;
+  --tabbar-pad-b: max(calc(var(--safe-bottom) - 20px), 0px);
+  /* TopBar-Gesamthöhe INKL. Notch/Statusleiste — Tool-Grids
+     (`grid-template-rows: var(--topbar-h, 48px) 1fr`) und Rail/Sidebar-Offsets
+     lesen denselben Wert. Früher sass der Safe-Area-Inset innerhalb fixer
+     48px: auf dem iPhone (PWA) blieb für den Inhalt ~1px, Icons und
+     Trennlinie liefen ineinander. */
+  --topbar-h: calc(48px + var(--safe-top));
+
+  /* ── Z-Index-Skala ── additiv, ersetzt keine Ad-hoc-Werte in Tools.
+     Reihenfolge: App-Chrome unten, Overlays darüber, Modals ganz oben. */
+  --z-rail: 10;
+  --z-sidebar: 20;
+  --z-topbar: 30;
+  --z-sidebar-overlay: 90;
+  --z-account-menu: 150;
+  --z-modal: 2100;
+  --z-popover: 2200;
+}
+
+/* ── Alt ↔ neu (Ecken, Bedien-Höhe, Schatten) ────────────────────────────────
+   a) Alter Name auf einem TIEFEREN Element gesetzt (inline) oder in einem eigenen Farbbereich (`data-color-scope`):
+      der Vertrags-Name folgt dort, damit Kit-Bausteine darin mitziehen.
+   b) Vertrags-Name im Tool-Theme gesetzt: der alte Name folgt (für Tool-CSS, das ihn noch liest). Eine Ebene unter
+      :root, sonst Zirkelbezug mit a) bzw. dem Block oben. */
+:where([data-color-scope], [style*='--border-radius:']) { --radius-m: var(--border-radius); }
+:where([data-color-scope], [style*='--border-radius-sm:']) { --radius-s: var(--border-radius-sm); }
+:where([data-color-scope], [style*='--border-radius-lg:']) { --radius-l: var(--border-radius-lg); }
+:where([data-color-scope], [style*='--border-radius-pill:']) { --radius-pill: var(--border-radius-pill); }
+:where([style*='--control-h:']) { --ctl-m: var(--control-h); }
+:where([style*='--control-h-sm:']) { --ctl-s: var(--control-h-sm); }
+:where([style*='--control-h-xs:']) { --ctl-xs: var(--control-h-xs); }
+:where([style*='--control-h-touch:']) { --ctl-touch: var(--control-h-touch); }
+:where([style*='--shadow-sm:']) { --shadow-s: var(--shadow-sm); }
+:where([style*='--shadow-md:']) { --shadow-m: var(--shadow-md); }
+:where([style*='--shadow-lg:']) { --shadow-l: var(--shadow-lg); }
+:where(:root > :not([data-theme], [data-color-scope], [style*='--border-radius'], [style*='--control-h'], [style*='--shadow-'])) {
+  --border-radius: var(--radius-m);
+  --border-radius-sm: var(--radius-s);
+  --border-radius-lg: var(--radius-l);
+  --border-radius-pill: var(--radius-pill);
+  --control-h: var(--ctl-m);
+  --control-h-sm: var(--ctl-s);
+  --control-h-xs: var(--ctl-xs);
+  --control-h-touch: var(--ctl-touch);
+  --shadow-sm: var(--shadow-s);
+  --shadow-md: var(--shadow-m);
+  --shadow-lg: var(--shadow-l);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TYPOGRAFIE (docs/brand-style-guide.md «Typografie-System»)
+   3 Grössen-Familien × 7 Stufen (xxs · xs · s · m · l · xl · xxl, em wie Webflow)
+     --h-*  Heading (--font-heading)   --sh-* Subheading (--font-subheading)
+     --p-*  Paragraph (--font-paragraph)
+   Eine Stufe = Grösse (--p-s) · Gewicht (--p-s-weight) · Zeilenhöhe (--p-s-lh) · Laufweite (--p-s-tracking);
+   ein Tool setzt diese Variablen in seiner ui-theme.css. Eine Stufe hat KEINE feste Bedeutung.
+   Kit-Bausteine nennen Text-ROLLEN (theme/stil-vertrag.json textRollen, utils/uiTextRoles.ts), die das Tool Stufen zuordnet.
+   Spezial-Texte: --p-nav · --p-nav-active · --p-btn · --p-lbl · --p-val · --p-bq, je mit gleichnamiger Klasse
+   Rich Text (.ui-rich-text): --rt-*
+   3 Modi: Desktop = Basis · Tablet ≤1024px · Mobil ≤720px. Jeder Modus setzt
+   die Stufen neu, alles in :where(:root) (Spezifität 0). Ein Tool setzt je Modus
+   seine Werte mit denselben Media-Queries (Vorlage theme/template.css).
+   Basis = Browser-Standard: html und body setzen KEINE font-size → 1em = 1rem = 16px bzw. die
+   Browser-Einstellung. Nie an eine Text-Stufe koppeln.
+   Die Stufen sind per @property als <length> registriert: der em-Wert wird EINMAL dort berechnet,
+   wo er gesetzt wird (:root → px) und als fester Wert vererbt → verschachtelte Stufen multiplizieren
+   sich NICHT.
+   ═══════════════════════════════════════════════════════════════════ */
+/* Registrierung: Wert wird beim Setzen zu px (kein Multiplizieren beim Verschachteln). initial-value muss
+   absolut sein (px) = Desktop-Default; der eigentliche Wert steht in :where(:root). */
+@property --h-xxl { syntax: '<length>'; inherits: true; initial-value: 68px; }
+@property --h-xl { syntax: '<length>'; inherits: true; initial-value: 52px; }
+@property --h-l { syntax: '<length>'; inherits: true; initial-value: 45px; }
+@property --h-m { syntax: '<length>'; inherits: true; initial-value: 38px; }
+@property --h-s { syntax: '<length>'; inherits: true; initial-value: 28px; }
+@property --h-xs { syntax: '<length>'; inherits: true; initial-value: 21px; }
+@property --h-xxs { syntax: '<length>'; inherits: true; initial-value: 19px; }
+@property --sh-xxl { syntax: '<length>'; inherits: true; initial-value: 26px; }
+@property --sh-xl { syntax: '<length>'; inherits: true; initial-value: 22px; }
+@property --sh-l { syntax: '<length>'; inherits: true; initial-value: 19px; }
+@property --sh-m { syntax: '<length>'; inherits: true; initial-value: 17px; }
+@property --sh-s { syntax: '<length>'; inherits: true; initial-value: 15px; }
+@property --sh-xs { syntax: '<length>'; inherits: true; initial-value: 13px; }
+@property --sh-xxs { syntax: '<length>'; inherits: true; initial-value: 12px; }
+@property --p-xxl { syntax: '<length>'; inherits: true; initial-value: 17px; }
+@property --p-xl { syntax: '<length>'; inherits: true; initial-value: 15px; }
+@property --p-l { syntax: '<length>'; inherits: true; initial-value: 14px; }
+@property --p-m { syntax: '<length>'; inherits: true; initial-value: 13px; }
+@property --p-s { syntax: '<length>'; inherits: true; initial-value: 12px; }
+@property --p-xs { syntax: '<length>'; inherits: true; initial-value: 11px; }
+@property --p-xxs { syntax: '<length>'; inherits: true; initial-value: 10px; }
+@property --p-nav { syntax: '<length>'; inherits: true; initial-value: 12px; }
+@property --p-nav-active { syntax: '<length>'; inherits: true; initial-value: 12px; }
+@property --p-btn { syntax: '<length>'; inherits: true; initial-value: 13px; }
+@property --p-lbl { syntax: '<length>'; inherits: true; initial-value: 11px; }
+@property --p-bq { syntax: '<length>'; inherits: true; initial-value: 14px; }
+@property --p-val { syntax: '<length>'; inherits: true; initial-value: 14px; }
+@property --rt-h1 { syntax: '<length>'; inherits: true; initial-value: 28px; }
+@property --rt-h2 { syntax: '<length>'; inherits: true; initial-value: 21px; }
+@property --rt-h3 { syntax: '<length>'; inherits: true; initial-value: 17px; }
+@property --rt-h4 { syntax: '<length>'; inherits: true; initial-value: 15px; }
+@property --rt-h5 { syntax: '<length>'; inherits: true; initial-value: 13px; }
+@property --rt-h6 { syntax: '<length>'; inherits: true; initial-value: 12px; }
+@property --rt-p { syntax: '<length>'; inherits: true; initial-value: 14px; }
+@property --rt-li { syntax: '<length>'; inherits: true; initial-value: 14px; }
+@property --rt-bq { syntax: '<length>'; inherits: true; initial-value: 14px; }
+@property --rt-caption { syntax: '<length>'; inherits: true; initial-value: 12px; }
+
+:where(:root) {
+  /* Heading */
+  --h-xxl: 4.25em;    /* 68px */
+  --h-xl: 3.25em;    /* 52px */
+  --h-l: 2.8125em;  /* 45px */
+  --h-m: 2.375em;   /* 38px */
+  --h-s: 1.75em;    /* 28px */
+  --h-xs: 1.3125em;  /* 21px */
+  --h-xxs: 1.1875em;  /* 19px */
+  /* Subheading */
+  --sh-xxl: 1.625em;   /* 26px */
+  --sh-xl: 1.375em;   /* 22px */
+  --sh-l: 1.1875em;  /* 19px */
+  --sh-m: 1.0625em;  /* 17px */
+  --sh-s: 0.9375em;  /* 15px */
+  --sh-xs: 0.8125em;  /* 13px */
+  --sh-xxs: 0.75em;    /* 12px */
+  /* Paragraph */
+  --p-xxl: 1.0625em;  /* 17px */
+  --p-xl: 0.9375em;  /* 15px */
+  --p-l: 0.875em;   /* 14px */
+  --p-m: 0.8125em;  /* 13px */
+  --p-s: 0.75em;    /* 12px */
+  --p-xs: 0.6875em;  /* 11px */
+  --p-xxs: 0.625em;   /* 10px */
+
+  /* Gewicht · Zeilenhöhe · Laufweite je Stufe — zusammen mit der Grösse oben ist das die ganze Stufe.
+     OFFIZIELLER WEG für Tools: diese Variablen in der ui-theme.css setzen (je Modus), nie die Klasse überschreiben. */
+  --h-xxl-weight: 600; --h-xxl-lh: 1.05; --h-xxl-tracking: -0.03em;
+  --h-xl-weight: 600; --h-xl-lh: 1.08; --h-xl-tracking: -0.025em;
+  --h-l-weight: 600; --h-l-lh: 1.1; --h-l-tracking: -0.02em;
+  --h-m-weight: 600; --h-m-lh: 1.12; --h-m-tracking: -0.02em;
+  --h-s-weight: 600; --h-s-lh: 1.15; --h-s-tracking: -0.015em;
+  --h-xs-weight: 600; --h-xs-lh: 1.25; --h-xs-tracking: -0.01em;
+  --h-xxs-weight: 600; --h-xxs-lh: 1.3; --h-xxs-tracking: -0.01em;
+  --sh-xxl-weight: 600; --sh-xxl-lh: 1.25; --sh-xxl-tracking: -0.01em;
+  --sh-xl-weight: 600; --sh-xl-lh: 1.3; --sh-xl-tracking: -0.01em;
+  --sh-l-weight: 600; --sh-l-lh: 1.3; --sh-l-tracking: -0.005em;
+  --sh-m-weight: 600; --sh-m-lh: 1.35; --sh-m-tracking: 0;
+  --sh-s-weight: 600; --sh-s-lh: 1.4; --sh-s-tracking: 0;
+  --sh-xs-weight: 600; --sh-xs-lh: 1.4; --sh-xs-tracking: 0;
+  --sh-xxs-weight: 600; --sh-xxs-lh: 1.4; --sh-xxs-tracking: 0;
+  --p-xxl-weight: 400; --p-xxl-lh: 1.55; --p-xxl-tracking: 0;
+  --p-xl-weight: 400; --p-xl-lh: 1.55; --p-xl-tracking: 0;
+  --p-l-weight: 400; --p-l-lh: 1.5; --p-l-tracking: 0;
+  --p-m-weight: 400; --p-m-lh: 1.5; --p-m-tracking: 0;
+  --p-s-weight: 400; --p-s-lh: 1.45; --p-s-tracking: 0;
+  --p-xs-weight: 400; --p-xs-lh: 1.4; --p-xs-tracking: 0.005em;
+  --p-xxs-weight: 400; --p-xxs-lh: 1.35; --p-xxs-tracking: 0.01em;
+
+  /* Spezial-Texte */
+  --p-nav: var(--p-s);             /* Navigation, Tabs, Rail, Sidebar */
+  --p-nav-active: var(--p-nav);    /* aktiver Nav-Eintrag */
+  --p-btn: var(--p-m);             /* Knöpfe */
+  --p-lbl: var(--p-xs);            /* Feld-Labels (Floating-Label oben) */
+  --p-bq: var(--p-l);              /* Zitate */
+  --p-val: var(--p-l);             /* Feldwerte (Eingaben) */
+
+  /* Rich Text (.ui-rich-text) — Grössen */
+  --rt-h1: var(--h-s);
+  --rt-h2: var(--h-xs);
+  --rt-h3: var(--sh-m);
+  --rt-h4: var(--sh-s);
+  --rt-h5: var(--sh-xs);
+  --rt-h6: var(--sh-xxs);
+  --rt-p: var(--p-l);
+  --rt-li: var(--rt-p);
+  --rt-bq: var(--p-bq);
+  --rt-caption: var(--p-s);
+  /* Rich Text — Abstände (em = relativ zur Schrift des Elements) */
+  --rt-gap: 0.75em;                /* zwischen Absätzen/Blöcken */
+  --rt-list-gap: var(--rt-gap);    /* unter Listen */
+  --rt-figure-gap: var(--rt-gap);  /* zwischen Bild und Bildunterschrift */
+  --rt-figure-y: 1.5em;            /* über/unter Abbildungen */
+  --rt-h1-top: 1.2em;   --rt-h1-bottom: 0.4em;
+  --rt-h2-top: 1.1em;   --rt-h2-bottom: 0.4em;
+  --rt-h3-top: 1em;     --rt-h3-bottom: 0.35em;
+  --rt-h4-top: 1em;     --rt-h4-bottom: 0.35em;
+  --rt-h5-top: 1em;     --rt-h5-bottom: 0.3em;
+  --rt-h6-top: 1em;     --rt-h6-bottom: 0.3em;
+}
+
+/* Tablet — nur grosse Stufen werden kleiner. */
+@media (max-width: 1024px) {
+  :where(:root) {
+    --h-xxl: 3.25em;    /* 52px */
+    --h-xl: 2.8125em;  /* 45px */
+    --h-l: 2.375em;   /* 38px */
+    --h-m: 2em;       /* 32px */
+    --h-s: 1.5em;     /* 24px */
+    --sh-xxl: 1.5em;     /* 24px */
+    --sh-xl: 1.3125em;  /* 21px */
+  }
+}
+
+/* Mobil */
+@media (max-width: 720px) {
+  :where(:root) {
+    --h-xxl: 2.5625em;  /* 41px */
+    --h-xl: 2.125em;   /* 34px */
+    --h-l: 1.875em;   /* 30px */
+    --h-m: 1.625em;   /* 26px */
+    --h-s: 1.375em;   /* 22px */
+    --sh-xxl: 1.375em;   /* 22px */
+    --sh-xl: 1.1875em;  /* 19px */
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* Keine Browser-Vorgaben für Text-Elemente (docs/brand-style-guide.md «Keine Browser-Vorgaben»): h1 ist nicht
+   grösser, Überschriften, strong, b und th sind nicht fett, em ist nicht kursiv, small ist nicht kleiner. Alles erbt,
+   Default 400. Aussehen NUR über die Stil-Klassen (h-xs, sh-m, p-s usw.) oder Komponenten-CSS. :where() =
+   Spezifität 0 und steht VOR den Stil-Klassen → jede Klasse gewinnt. Ausnahme: Code-Elemente behalten --font-code. */
+:where(h1, h2, h3, h4, h5, h6, p, strong, b, em, i, small, big, cite, q, dfn, var, address, mark, abbr, time,
+  th, td, caption, figcaption, legend, label, blockquote, dt, dd, li, summary, sub, sup) { font: inherit; }
+:where(th, caption) { text-align: inherit; }
+:where(code, kbd, samp, pre) { font-size: inherit; font-weight: inherit; font-style: inherit; line-height: inherit; font-family: var(--font-code); }
+
+/* Länderflaggen auch unter Windows: reine Flaggen-Schrift (Regional-Indicator-Paare, Flaggen-Tags),
+   per unicode-range nur für diese Zeichen; steht als erste Familie, alles andere kommt aus --font-paragraph. */
+@font-face {
+  font-family: 'UiFlagEmoji';
+  src: url('/ui-kit/fonts/TwemojiCountryFlags.woff2') format('woff2');
+  unicode-range: U+1F1E6-1F1FF, U+1F3F4, U+E0062-E007F;
+  font-display: swap;
+}
+:root { --font-flag-emoji: 'UiFlagEmoji'; }
+
+html {
+  font-family: var(--font-flag-emoji), var(--font-paragraph);
+  color: var(--neu);
+  background: var(--bg-base);
+  transition: background-color var(--transition), color var(--transition);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scrollbar-gutter: stable;
+}
+
+body { min-height: 100vh; line-height: var(--lh-normal); font-weight: normal; font-style: normal; } /* normal = 400; ohne Schriftgrösse: 1em = Browser-Standard */
+
+/* iOS-26.1+-Home-Screen-App (WebKit #301994): WebView endet vor Statusleiste/
+   Home-Indicator, meldet aber Safe-Areas und rechnet `vh` mit voller Bildschirm-
+   höhe → doppelter Abstand + leere Seite scrollt. Klassen + `--ui-app-h` setzt
+   plugins/ui-standalone-viewport.client.ts (nur standalone, nur wenn betroffen). */
+html.ui-webview-inset-top { --safe-top: 0px; }
+html.ui-webview-inset-bottom { --safe-bottom: 0px; }
+html.ui-webview-inset body { min-height: var(--ui-app-h, 100dvh); }
+
+/* ── Dock-Chat als Seitenpanel ──
+   Das Panel liegt AUSSERHALB der App (eigener Host direkt unter <html>); die App
+   verhält sich, als wäre das Browserfenster um --bdock-side-w schmaler. Der Dock
+   setzt auf <html> `bdock-side-open` + die Variable und markiert das App-Root mit
+   `bdock-app-root`. Mechanik:
+   - <body> wird zum "kleinen Viewport": position:fixed mit rechtem Abstand und
+     `contain: layout` → ist Containing Block für ALLE position:fixed-Nachfahren
+     (rechte Sidebars, Drawer, Floating-Buttons, Toasts, Modals und alles, was
+     nach <body> teleportiert wird) — `right: 0` endet am Panelrand.
+   - Der Scroller wandert vom Dokument auf das App-Root. Weil dieses INNERHALB des
+     Containing Blocks scrollt, bleiben fixed-Elemente dabei stehen (sie scrollen
+     nicht mit); position:sticky funktioniert gegen das App-Root.
+   Kein Tool-Code nötig. Media Queries sehen weiterhin das echte Fenster.
+   Der rechte Platz gehört immer EINEM Panel: Chat (Seitenmodus), Assets oder Postfach
+   (utils/uiAppPush.ts) — alle über dieselbe Klasse und Variable. */
+html.bdock-side-open { overflow: hidden; scrollbar-gutter: auto; }
+html.bdock-side-open body {
+  position: fixed; inset: 0 var(--bdock-side-w, 0px) 0 0;
+  min-height: 0; overflow: hidden; contain: layout;
+}
+html.bdock-side-open .bdock-app-root { height: 100%; overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+/* Host des Chat-Panels (ausserhalb von <body> → erbt line-height nicht von body). */
+.bdock-outside { line-height: var(--lh-normal); }
+
+/* ── Scrollbars (slim, theme-aware) ── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--neu) transparent;
+}
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: var(--neu-75); /* neu-line */
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: var(--radius-pill, 999px);
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--neu);
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-corner { background: transparent; }
+
+/* ── Type primitives ── */
+.stat-num, .btn-label {
+  font-family: var(--font-heading);
+  letter-spacing: var(--tracking-tight);
+}
+.mono   { font-family: var(--font-code); }
+.tnum   { font-variant-numeric: tabular-nums; }
+
+/* Tabellen-Zellen (UiListTable & Co.): Text mit Ellipse; Varianten fett / Platzhalter / Zahl. */
+.ui-cell { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--neu); }
+.ui-cell--strong { font-weight: var(--font-weight-semibold); color: var(--neu); }
+.ui-cell--none { color: var(--neu); }
+.ui-cell--none:empty::before { content: "—"; }
+.ui-cell--num { font-variant-numeric: tabular-nums; text-align: right; }
+
+/* Standard-Texte der Support-Klassen (.btn, .pill, Eingaben, Reiter …) für Markup OHNE Text-Klasse. Spezifität 0 und
+   VOR den Text-Klassen: jede Klasse (.p-*, .sh-*, .h-*, Spezial-Texte) und jede Tool-Regel gewinnt. */
+:where(input, textarea, select) { font-size: var(--p-val); }
+:where(.btn) { font-size: var(--p-btn); font-weight: var(--font-weight-medium); }
+:where(.btn-sm) { font-size: var(--p-s); }
+:where(.btn-lg) { font-size: var(--p-xl); }
+:where(.btn-touch) { font-size: var(--font-size-touch); }
+:where(.pill) { font-size: var(--p-xs); font-weight: var(--font-weight-medium); }
+:where(.pill-sm) { font-size: var(--p-xxs); }
+:where(.muted, .small) { font-size: var(--p-s); }
+:where(.field-label) { font-size: var(--p-lbl); font-weight: var(--field-label-weight); }
+:where(.field-hint, .field-error) { font-size: var(--p-xs); }
+:where(.field-hint) { line-height: var(--lh-normal); }
+:where(.kv-grid) { font-size: var(--p-s); }
+:where(.kv-grid dt) { font-weight: var(--font-weight-medium); }
+:where(.notice) { font-size: var(--p-s); line-height: var(--lh-normal); }
+:where(.ui-tooltip) { font-size: var(--p-xs); font-weight: var(--font-weight-medium); line-height: var(--lh-snug); }
+:where(.ui-pilltab) { font-size: var(--p-nav); font-weight: var(--font-weight-regular); line-height: var(--lh-snug); }
+:where(.ui-pilltab.is-active, .ui-pilltab.active) { font-size: var(--p-nav-active); font-weight: var(--font-weight-bold); }
+:where(.ui-pilltab-count) { font-size: var(--p-xs); }
+
+/* Spezial-Texte (Knopf · Feld-Label · Feldwert · Navigation · Zitat): Standard-Ziele der gleichnamigen Text-Rollen und
+   Alias für Tool-Markup. Ein Tool ordnet die Rolle einer Stufe zu, statt diese Klassen zu ändern.
+   Stehen vor den Stufen: eine Stufe am selben Element gewinnt. */
+:where(.p-btn) { font-family: var(--font-buttons); font-size: var(--p-btn); line-height: 1.35; letter-spacing: -0.02em; font-weight: 500; }
+:where(.p-lbl) { font-family: var(--font-label); font-size: var(--p-lbl); line-height: 1.4; letter-spacing: 0; font-weight: var(--field-label-weight); }
+:where(.p-val) { font-family: var(--font-value); font-size: var(--p-val); line-height: 1.35; letter-spacing: 0; font-weight: var(--field-value-weight); }
+:where(.p-nav) { font-family: var(--font-nav); font-size: var(--p-nav); line-height: 1.35; letter-spacing: 0; font-weight: 400; }
+:where(.p-nav-active) { font-family: var(--font-nav); font-size: var(--p-nav-active); line-height: 1.35; letter-spacing: 0; font-weight: 700; }
+:where(.p-bq) { font-family: var(--font-blockquote); font-size: var(--p-bq); line-height: 1.5; letter-spacing: 0; font-weight: 400; }
+
+/* Stil-Klassen des Typografie-Systems: Familie der Reihe · Grösse, Zeilenhöhe, Laufweite, Gewicht aus den Variablen
+   der Stufe. :where() = Spezifität 0.
+   Alte Klassen .display/.h1/.h2/.h3 = h-xl/h-m/h-s/h-xs (inkl. Gewicht). */
+:where(.h-xxl) { font-family: var(--font-heading); font-size: var(--h-xxl); line-height: var(--h-xxl-lh); letter-spacing: var(--h-xxl-tracking); font-weight: var(--h-xxl-weight); }
+:where(.h-xl, .display) { font-family: var(--font-heading); font-size: var(--h-xl); line-height: var(--h-xl-lh); letter-spacing: var(--h-xl-tracking); font-weight: var(--h-xl-weight); }
+:where(.h-l) { font-family: var(--font-heading); font-size: var(--h-l); line-height: var(--h-l-lh); letter-spacing: var(--h-l-tracking); font-weight: var(--h-l-weight); }
+:where(.h-m, .h1) { font-family: var(--font-heading); font-size: var(--h-m); line-height: var(--h-m-lh); letter-spacing: var(--h-m-tracking); font-weight: var(--h-m-weight); }
+:where(.h-s, .h2) { font-family: var(--font-heading); font-size: var(--h-s); line-height: var(--h-s-lh); letter-spacing: var(--h-s-tracking); font-weight: var(--h-s-weight); }
+:where(.h-xs, .h3) { font-family: var(--font-heading); font-size: var(--h-xs); line-height: var(--h-xs-lh); letter-spacing: var(--h-xs-tracking); font-weight: var(--h-xs-weight); }
+:where(.h-xxs) { font-family: var(--font-heading); font-size: var(--h-xxs); line-height: var(--h-xxs-lh); letter-spacing: var(--h-xxs-tracking); font-weight: var(--h-xxs-weight); }
+:where(.sh-xxl) { font-family: var(--font-subheading); font-size: var(--sh-xxl); line-height: var(--sh-xxl-lh); letter-spacing: var(--sh-xxl-tracking); font-weight: var(--sh-xxl-weight); }
+:where(.sh-xl) { font-family: var(--font-subheading); font-size: var(--sh-xl); line-height: var(--sh-xl-lh); letter-spacing: var(--sh-xl-tracking); font-weight: var(--sh-xl-weight); }
+:where(.sh-l) { font-family: var(--font-subheading); font-size: var(--sh-l); line-height: var(--sh-l-lh); letter-spacing: var(--sh-l-tracking); font-weight: var(--sh-l-weight); }
+:where(.sh-m) { font-family: var(--font-subheading); font-size: var(--sh-m); line-height: var(--sh-m-lh); letter-spacing: var(--sh-m-tracking); font-weight: var(--sh-m-weight); }
+:where(.sh-s) { font-family: var(--font-subheading); font-size: var(--sh-s); line-height: var(--sh-s-lh); letter-spacing: var(--sh-s-tracking); font-weight: var(--sh-s-weight); }
+:where(.sh-xs) { font-family: var(--font-subheading); font-size: var(--sh-xs); line-height: var(--sh-xs-lh); letter-spacing: var(--sh-xs-tracking); font-weight: var(--sh-xs-weight); }
+:where(.sh-xxs) { font-family: var(--font-subheading); font-size: var(--sh-xxs); line-height: var(--sh-xxs-lh); letter-spacing: var(--sh-xxs-tracking); font-weight: var(--sh-xxs-weight); }
+:where(.p-xxl) { font-family: var(--font-paragraph); font-size: var(--p-xxl); line-height: var(--p-xxl-lh); letter-spacing: var(--p-xxl-tracking); font-weight: var(--p-xxl-weight); }
+:where(.p-xl) { font-family: var(--font-paragraph); font-size: var(--p-xl); line-height: var(--p-xl-lh); letter-spacing: var(--p-xl-tracking); font-weight: var(--p-xl-weight); }
+:where(.p-l) { font-family: var(--font-paragraph); font-size: var(--p-l); line-height: var(--p-l-lh); letter-spacing: var(--p-l-tracking); font-weight: var(--p-l-weight); }
+:where(.p-m) { font-family: var(--font-paragraph); font-size: var(--p-m); line-height: var(--p-m-lh); letter-spacing: var(--p-m-tracking); font-weight: var(--p-m-weight); }
+:where(.p-s) { font-family: var(--font-paragraph); font-size: var(--p-s); line-height: var(--p-s-lh); letter-spacing: var(--p-s-tracking); font-weight: var(--p-s-weight); }
+:where(.p-xs) { font-family: var(--font-paragraph); font-size: var(--p-xs); line-height: var(--p-xs-lh); letter-spacing: var(--p-xs-tracking); font-weight: var(--p-xs-weight); }
+:where(.p-xxs) { font-family: var(--font-paragraph); font-size: var(--p-xxs); line-height: var(--p-xxs-lh); letter-spacing: var(--p-xxs-tracking); font-weight: var(--p-xxs-weight); }
+
+/* Eine Text-Stufe wählt Grösse und Gewicht, nicht die Schrift-Rolle der Umgebung: in Knöpfen, Eingaben, Code und .mono
+   bleibt deren Schrift. */
+:where(button, input, textarea, select, code, kbd, samp, pre, .mono, .btn, .ui-pilltab) :where([class*='p-'], [class*='sh-']) { font-family: inherit; }
+:where(code, kbd, samp, pre):where([class*='p-'], [class*='sh-']) { font-family: var(--font-code); }
+
+:where(.ui-emoji, .ui-emoji-btn, .ui-emoji-tab, .uct-text, .uct-quote, .uct-list, .bdock-msg-body, .bdock-textarea,
+  .bdock-reaction-chip, .bdock-reaction-pop-emoji, .cpane-body, .cpane-chip, .cpane-react-emoji, .cpane-textarea) {
+  font-family: var(--font-flag-emoji), var(--font-paragraph);
+}
+
+/* Rich Text: gerenderter Fliesstext/Markdown (Wiki, Zusammenfassungen, Assistent).
+   Grössen/Abstände über --rt-* (Abstände in em); Zeilenhöhen fest hier, keine Variablen. */
+.ui-rich-text { font-family: var(--font-paragraph); font-size: var(--rt-p); line-height: 1.5; }
+.ui-rich-text :where(h1, h2, h3, h4, h5, h6) { font-family: var(--font-heading); font-weight: 600; }
+.ui-rich-text :where(h1) { font-size: var(--rt-h1); line-height: 1.15; margin: var(--rt-h1-top) 0 var(--rt-h1-bottom); }
+.ui-rich-text :where(h2) { font-size: var(--rt-h2); line-height: 1.25; margin: var(--rt-h2-top) 0 var(--rt-h2-bottom); }
+.ui-rich-text :where(h3) { font-size: var(--rt-h3); line-height: 1.3; margin: var(--rt-h3-top) 0 var(--rt-h3-bottom); }
+.ui-rich-text :where(h4) { font-size: var(--rt-h4); line-height: 1.35; margin: var(--rt-h4-top) 0 var(--rt-h4-bottom); }
+.ui-rich-text :where(h5) { font-size: var(--rt-h5); line-height: 1.4; margin: var(--rt-h5-top) 0 var(--rt-h5-bottom); }
+.ui-rich-text :where(h6) { font-size: var(--rt-h6); line-height: 1.4; margin: var(--rt-h6-top) 0 var(--rt-h6-bottom); }
+.ui-rich-text :where(p) { font-size: var(--rt-p); line-height: 1.5; margin: 0 0 var(--rt-gap); }
+.ui-rich-text :where(ul, ol) { font-size: var(--rt-li); margin: 0 0 var(--rt-list-gap); padding-left: 1.5em; }
+.ui-rich-text :where(li) { font-size: var(--rt-li); }
+.ui-rich-text :where(li > p) { margin: 0; }
+.ui-rich-text :where(blockquote) { font-family: var(--font-blockquote); font-size: var(--rt-bq); line-height: 1.5; margin: 0 0 var(--rt-gap); }
+.ui-rich-text :where(figure) { margin: var(--rt-figure-y) 0; }
+.ui-rich-text :where(figcaption) { font-size: var(--rt-caption); margin-top: var(--rt-figure-gap); }
+.ui-rich-text > :where(:first-child) { margin-top: 0; }
+.ui-rich-text > :where(:last-child) { margin-bottom: 0; }
+/* Inline-Auszeichnung in gerendertem Markdown/HTML (Rich Text, Editoren, Claude-Antworten): **fett** und *kursiv*
+   kommen hier zurück, weil der Text-Reset oben strong/b/em/i neutralisiert. Für Markdown-Flächen ohne
+   .ui-rich-text die Klasse .ui-marks setzen (ändert keine Grösse). */
+:where(.ui-rich-text, .ui-marks) :where(strong, b) { font-weight: var(--font-weight-bold); }
+:where(.ui-rich-text, .ui-marks) :where(em, i, cite, dfn, var) { font-style: italic; }
+:where(.ui-rich-text, .ui-marks) :where(th) { font-weight: var(--font-weight-semibold); }
+
+.eyebrow {
+  font-family: var(--font-label);
+  font-size: var(--p-xxs);
+  font-weight: var(--type-eyebrow-weight);
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+  color: var(--neu);
+}
+
+a { color: var(--pri); text-decoration: none; }
+a:hover { color: var(--pri-75); }
+
+button { cursor: pointer; font-family: var(--font-buttons); border: none; background: none; color: inherit; }
+
+input, textarea, select {
+  font-family: var(--font-value);
+  color: var(--neu);
+  background: var(--sur);
+  border: 1px solid var(--neu-50);
+  border-radius: var(--radius-m);
+  padding: 10px 14px;
+  width: 100%;
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+input::placeholder, textarea::placeholder { color: var(--neu); opacity: 1; }
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: var(--color-focus, var(--pri));
+  box-shadow: var(--focus-ring-input, var(--focus-ring));
+}
+/* Touch devices: >=16px verhindert iOS-Focus-Zoom. */
+@media (pointer: coarse) {
+  input, textarea, select { font-size: var(--p-xl) !important; }
+}
+
+/* ── Buttons ── */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs);
+  padding: 11px var(--spacing-md2);
+  border-radius: var(--c-btn-radius, var(--radius-m)); /* Komponenten-Variablen --c-<name>-<eigenschaft>: nur Vertrags-Variablen als Wert */
+  font-family: var(--font-buttons);
+  letter-spacing: var(--tracking-tight);
+  transition: background-color var(--transition), color var(--transition), border-color var(--transition), transform var(--transition), filter var(--transition);
+  min-height: var(--c-btn-h, var(--ctl-m));
+  cursor: pointer;
+  text-decoration: none;
+  max-width: 100%;
+}
+.btn > .btn-text-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn > svg, .btn > .ui-icon, .btn > .spinner { flex-shrink: 0; }
+.btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.btn:active:not(:disabled) { transform: scale(.97); filter: brightness(.94); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-sm { padding: 7px 14px; min-height: 34px; }
+.btn-lg { padding: 14px 26px; min-height: var(--ctl-l); }
+/* Tablet/Touch (`UiButton size="touch"`): Trefferfläche ≥ 60px, Schrift 24px. */
+.btn-touch { padding: 14px var(--space-xl); gap: var(--space-s); min-height: var(--ctl-touch); border-radius: calc(var(--radius-m) * 1.25); }
+
+.btn-primary { background: var(--pri); color: var(--sur); }
+.btn-primary:hover:not(:disabled) { background: var(--pri-75); }
+
+.btn-ghost { background: transparent; color: var(--neu); border: 1px solid var(--neu-50); }
+.btn-ghost:hover:not(:disabled) { border-color: var(--pri); color: var(--pri); }
+.btn-ghost:disabled { border-color: var(--neu-25); }
+
+.btn-mint { background: var(--pri-25); color: var(--pri); }
+.btn-mint:hover:not(:disabled) { background: var(--pri-50); }
+
+.btn-text { background: transparent; color: var(--pri); padding: var(--spacing-xs) 10px; min-height: auto; }
+.btn-text:hover:not(:disabled) { color: var(--pri-75); }
+
+/* `-danger` = deprecated Name von `-error` */
+.btn-error, .btn-danger { background: var(--error); color: var(--sur); }
+.btn-error:hover:not(:disabled), .btn-danger:hover:not(:disabled) { background: var(--error-75); }
+
+.btn-success { background: var(--success); color: var(--sur); }
+.btn-success:hover:not(:disabled) { background: var(--success-75); }
+
+.btn-warning { background: var(--warning); color: var(--sur); }
+.btn-warning:hover:not(:disabled) { background: var(--warning-75); }
+
+.btn-block { width: 100%; min-width: 0; }
+
+/* ── Icon buttons ── */
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--neu);
+  border: 1px solid transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color var(--transition), color var(--transition), border-color var(--transition), transform var(--transition);
+}
+.icon-btn:hover:not(:disabled) { background: var(--sur); color: var(--neu); }
+.icon-btn:disabled { opacity: .5; cursor: not-allowed; }
+.icon-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.icon-btn:active:not(:disabled) { transform: scale(.94); background: var(--fill-hover); }
+.icon-btn.sm { width: 28px; height: 28px; }
+.icon-btn.lg { width: 40px; height: 40px; }
+.icon-btn.touch { width: var(--ctl-touch); height: var(--ctl-touch); }
+.icon-btn.tone-error, .icon-btn.tone-danger { color: var(--error); }
+.icon-btn.tone-error:hover:not(:disabled), .icon-btn.tone-danger:hover:not(:disabled) { background: var(--error-25); color: var(--error); }
+.icon-btn.tone-primary { color: var(--pri); }
+.icon-btn.tone-primary:hover:not(:disabled) { background: var(--fill-hover); color: var(--neu); }
+
+/* ── Card ── */
+.card {
+  background: var(--c-card-bg, var(--sur));
+  border: 1px solid var(--c-card-bd, var(--neu-25));
+  border-radius: var(--c-card-radius, var(--radius-m));
+  padding: var(--c-card-pad, var(--space-l));
+}
+
+/* ── Pills ── */
+.pill {
+  display: inline-flex; align-items: center; gap: var(--spacing-xs);
+  padding: var(--space-xxs) 10px;
+  border-radius: var(--radius-pill);
+  background: var(--pri-25);
+  color: var(--neu);
+  white-space: nowrap;
+}
+.pill-sm { padding: 2px var(--space-xs); }
+.pill-dot::before,
+.pill-pulse::before {
+  content: "";
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.pill-pulse::before { animation: pill-pulse 1.2s ease-in-out infinite; }
+@keyframes pill-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.75); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill-pulse::before { animation: none; }
+}
+/* Chip-Erweiterung (UiPill): klickbarer Inhalt (Link/Knopf) + ×-Knopf */
+.pill .pill-body {
+  display: inline-flex; align-items: center; gap: inherit;
+  margin: 0; padding: 0; border: 0; background: none;
+  color: inherit; font-size: inherit; font-weight: inherit; line-height: inherit; text-decoration: none;
+  cursor: pointer; min-width: 0;
+}
+.pill.is-clickable:hover:not(.is-disabled) { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent); }
+.pill .pill-body:focus-visible, .pill .pill-x:focus-visible { outline: 2px solid var(--pri); outline-offset: 1px; border-radius: var(--radius-pill); }
+.pill.is-disabled { opacity: 0.55; }
+.pill.is-disabled .pill-body { cursor: not-allowed; pointer-events: none; }
+.pill.is-removable { padding-right: var(--space-xxs); }
+.pill .pill-x {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; margin: 0; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; color: inherit; cursor: pointer; flex-shrink: 0;
+}
+.pill .pill-x:hover:not(:disabled) { background: color-mix(in srgb, currentColor 18%, transparent); }
+.pill .pill-x:disabled { cursor: not-allowed; }
+.pill-neutral { background: var(--pri-25); color: var(--neu); }
+.pill-muted   { background: var(--pri-25); color: var(--neu); }
+.pill-primary { background: var(--pri-25);      color: var(--pri); }
+.pill-success { background: var(--success-25); color: var(--success); }
+.pill-warning { background: var(--warning-25); color: var(--warning); }
+.pill-error, .pill-danger { background: var(--error-25); color: var(--error); }
+.pill-info    { background: var(--info-25);    color: var(--info); }
+.pill-outline { background: transparent; color: var(--neu); border: 1px solid var(--neu-50); }
+
+/* ── Helpers ── */
+.muted { color: var(--neu); }
+.small { color: var(--neu); }
+
+.stack { display: flex; flex-direction: column; gap: var(--space-m); }
+.row   { display: flex; gap: var(--space-m); align-items: center; flex-wrap: wrap; }
+
+/* ── Spinner / Fade / Shimmer keyframes ── */
+@keyframes wspin { to { transform: rotate(360deg); } }
+@keyframes wfade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes wshimmer {
+  from { background-position: -200% 0; }
+  to   { background-position:  200% 0; }
+}
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--sur) 25%,
+    var(--neu-25) 50%,
+    var(--sur) 75%
+  );
+  background-size: 200% 100%;
+  animation: wshimmer 1.4s ease-in-out infinite;
+  border-radius: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; background: var(--sur); }
+}
+
+@media (max-width: 720px) { .hide-mobile  { display: none !important; } }
+@media (min-width: 721px) { .hide-desktop { display: none !important; } }
+/* ── Mobile-Navigation (docs/navigation-konzept.md v2) ──
+   `ui-has-bottom-nav` setzt UiAppRail, solange die eingeklappte Leiste steht:
+   `--bottomnav-h` = ihre Höhe INKL. Safe-Area (Haarlinie 1px + Reihe `--tabbar-row-h` + `--tabbar-pad-b`), die
+   Seite bekommt unten genau so viel Platz (body padding-bottom). Offene
+   Tastatur oder `bottomNav: false` → Klasse weg, `--bottomnav-h` = 0.
+   Vollhohe Seiten (`height: 100dvh`, z.B. Chat-Composer unten) rechnen
+   `height: calc(100dvh - var(--topbar-h, 48px) - var(--bottomnav-h, 0px))` — dann sitzt
+   ihr Eingabefeld direkt über der Leiste und nichts wird verdeckt.
+   `ui-mobile-nav-open`: ein Nav-Sheet/-Panel ist offen → kein Hintergrund-Scroll. */
+:root { --bottomnav-h: 0px; }
+@media (max-width: 720px) {
+  html.ui-has-bottom-nav { --bottomnav-h: calc(1px + var(--tabbar-row-h) + var(--tabbar-pad-b)); }
+  :root { --topbar-h: calc(44px + var(--safe-top)); }
+  html.ui-has-bottom-nav body { padding-bottom: var(--bottomnav-h, 0px); }
+  html.ui-mobile-nav-open { overflow: hidden; }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   UX PATTERNS — reusable layout + interaction primitives.
+   ══════════════════════════════════════════════════════════════════ */
+
+.card-interactive {
+  cursor: pointer;
+  transition: border-color var(--transition), box-shadow var(--transition), transform var(--transition);
+  text-decoration: none;
+  color: inherit;
+}
+.card-interactive:hover {
+  border-color: var(--neu-50);
+  box-shadow: var(--shadow-m);
+}
+.card-interactive:active { transform: translateY(1px); box-shadow: var(--shadow-s); }
+.card-interactive:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+.card-sm  { padding: var(--space-s); }
+.card-flush { padding: 0; overflow: hidden; }
+
+/* ── Flat list of rows ── */
+.list { display: flex; flex-direction: column; }
+.list-row {
+  display: flex; align-items: center; gap: var(--space-m);
+  padding: var(--space-s) var(--space-m);
+  border-bottom: 1px solid var(--neu-25);
+  transition: background-color var(--transition);
+}
+.list-row:last-child { border-bottom: 0; }
+.list-row.interactive { cursor: pointer; }
+.list-row.interactive:hover { background: var(--fill-hover); }
+.list-row-end { margin-left: auto; display: flex; gap: var(--space-xs); align-items: center; }
+
+/* ── Page layout helpers ── */
+.page-head {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  gap: var(--space-m);
+  padding: var(--space-l) var(--space-l) 0;
+  flex-wrap: wrap;
+}
+.page-body { padding: var(--space-l); }
+
+/* ── Form patterns ── */
+.form-group { display: flex; flex-direction: column; gap: var(--spacing-xs); }
+.form-row   { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-m); }
+@media (max-width: 720px) { .form-row { grid-template-columns: 1fr; } }
+
+.form-foot {
+  display: flex; justify-content: flex-end; gap: var(--space-xs);
+  padding-top: var(--space-m);
+  border-top: 1px solid var(--neu-25);
+  margin-top: var(--space-m);
+}
+
+.field-label {
+  color: var(--neu);
+}
+.field-hint {
+  color: var(--neu);
+  margin-top: var(--space-xxs);
+}
+.field-error {
+  color: var(--error);
+  margin-top: var(--space-xxs);
+}
+
+/* ── Key-value grid ── */
+.kv-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-xxs) var(--space-m);
+  align-items: baseline;
+}
+.kv-grid dt { color: var(--neu); white-space: nowrap; }
+.kv-grid dd { color: var(--neu); }
+
+/* ── Status dot ── */
+.status-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--neu);
+}
+.status-dot.online  { background: var(--success); }
+.status-dot.warning { background: var(--warning); }
+.status-dot.offline { background: var(--error); }
+
+/* ── Divider ── */
+.divider    { height: 1px; background: var(--neu-25); margin: var(--space-m) 0; } /* neu-line */
+.divider-lg { height: 1px; background: var(--neu-25); margin: var(--space-l) 0; } /* neu-line */
+
+/* ── Action bar ── */
+.action-bar {
+  display: flex; align-items: center; gap: var(--space-xs);
+  padding: var(--space-s) var(--space-m);
+  border-top: 1px solid var(--neu-25);
+  background: var(--sur);
+  flex-shrink: 0;
+}
+.action-bar-end { margin-left: auto; display: flex; gap: var(--space-xs); align-items: center; }
+
+/* ── Inline notice / callout ── */
+.notice {
+  display: flex; gap: var(--space-xs); align-items: flex-start;
+  padding: var(--space-s) var(--space-m);
+  border-radius: var(--radius-s);
+  border: 1px solid transparent;
+}
+.notice-info    { background: var(--info-25);    color: var(--info);    border-color: var(--info-25); }
+.notice-success { background: var(--success-25); color: var(--success); border-color: var(--success-25); }
+.notice-warning { background: var(--warning-25); color: var(--warning); border-color: var(--warning-25); }
+.notice-error, .notice-danger { background: var(--error-25); color: var(--error); border-color: var(--error-25); }
+
+/* ── v-tooltip — instant styled tooltip (Direktive: plugins/tooltip.ts) ──
+   Invertierte Ink-Bubble: dunkel auf hell (Light), hell auf dunkel (Dark),
+   adaptiv über --neu / --bg-base. Kein Drop-Shadow (Popup-Regel) — der
+   Kontrast trägt. Erscheint sofort (kein nativer title-Delay); 90ms nur Fade.
+   UiButton/UiIconButton/UiInput binden die Direktive intern — jedes
+   Kit-Target MUSS `plugins/tooltip.ts` mitsyncen, sonst „Failed to resolve
+   directive" (Nuxt-Plugins sind kein Sync-Ziel der Komponenten selbst). */
+.ui-tooltip {
+  position: fixed;
+  z-index: 4000;
+  max-width: 260px;
+  padding: var(--spacing-xs) 10px;
+  background: var(--neu);
+  color: var(--bg-base);
+  border-radius: 7px;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity 90ms ease, transform 90ms ease;
+}
+.ui-tooltip[data-placement="bottom"] { transform: translateY(-2px); }
+.ui-tooltip.is-visible { opacity: 1; transform: translateY(0); }
+@media (prefers-reduced-motion: reduce) {
+  .ui-tooltip { transition: opacity 60ms ease; transform: none; }
+}
+
+/* Ausgelagertes Projekt-Fenster (`?pm-window=1`, siehe ui-kit/CLAUDE.md): nur das Overlay
+   ist sichtbar (es deckt das Tool-Layout ab) — die Seite dahinter soll nicht scrollen. */
+html.pm-window, html.pm-window body { overflow: hidden; }
+
+/* noAutofill-Fallback: von LastPass injiziertes Inline-Icon bei ignorierten Feldern verstecken. */
+input[data-lpignore="true"] ~ [data-lastpass-icon-root],
+input[data-lpignore="true"] + div[data-lastpass-icon-root],
+.wrap [data-lastpass-icon-root] { display: none !important; }
+
+/* Reiter — EIN Look für UiTabs und die Ansichten-Zeile der Listen (UiListViewsMenu). Weiche Pillen ohne Trennlinie: ruhig = volle Schriftfarbe (nie gedämpft/muted), Hover = zarter Hintergrund, aktiv = Primär-Tönung (color-mix) + Primär-Schrift + semibold. Icon und Label haben klaren Abstand (gap),
+   Innenabstand 14px. Breite der fetten Variante wird über `.ui-pilltab-label[data-label]` reserviert (kein Springen). Container setzt nur
+   `gap: var(--tab-gap)`. Elemente tragen zusätzlich `.is-active` (oder `.active`). Klassenname bleibt `ui-pilltab` (Consumer-Kompatibilität). */
+:root { --tab-gap: var(--space-xxs, 4px); }
+.ui-pilltab {
+  padding: 7px 14px;
+  border-radius: var(--radius-pill, 999px);
+  font-family: var(--font-nav);
+  color: var(--neu);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: color var(--transition), background-color var(--transition);
+}
+.ui-pilltab .icon { flex-shrink: 0; }
+.ui-pilltab-label { display: inline-block; }
+.ui-pilltab-label::after { content: attr(data-label); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: var(--font-weight-bold); }
+/* Touch: Trefferfläche ≥ 44px (::after) */
+@media (max-width: 720px), (pointer: coarse) {
+  .ui-pilltab { position: relative; }
+  .ui-pilltab::after { content: ''; position: absolute; inset: -4px -2px; }
+}
+.ui-pilltab:hover:not(.is-active):not(.active) { background: var(--fill-hover); }
+.ui-pilltab:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }
+.ui-pilltab.is-active, .ui-pilltab.active { color: var(--pri); background: var(--pri-25); }
+.ui-pilltab.is-active .icon, .ui-pilltab.active .icon { color: var(--pri); }
+.ui-pilltab-count {
+  font-family: var(--font-code);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-none);
+  color: var(--neu);
+  background: var(--sur);
+  border: 1px solid var(--neu-25);
+  border-radius: var(--radius-pill);
+  padding: 2px var(--spacing-xs);
+  transition: background-color var(--transition), color var(--transition);
+}
+.ui-pilltab.is-active .ui-pilltab-count, .ui-pilltab.active .ui-pilltab-count { background: var(--pri); color: var(--sur, #fff); border-color: transparent; }

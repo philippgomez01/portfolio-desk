@@ -4,10 +4,15 @@ const { data, error } = await useFetch('/api/quality')
 
 const issues = computed(() => data.value?.issues ?? [])
 const latest = computed(() => issues.value[0]?.asOf ?? null)
-const onlyLatest = ref('latest')
+const scope = ref('latest')
 const shown = computed(() =>
-  onlyLatest.value === 'latest' ? issues.value.filter((i) => i.asOf === latest.value) : issues.value,
+  scope.value === 'latest' ? issues.value.filter((i) => i.asOf === latest.value) : issues.value,
 )
+
+const tabs = computed(() => [
+  { id: 'latest', label: 'Latest month' },
+  { id: 'all', label: 'All months', count: issues.value.length },
+])
 
 const columns = [
   { key: 'severity', label: 'Severity' },
@@ -20,46 +25,43 @@ const columns = [
 </script>
 
 <template>
-  <div class="stack">
-    <div>
-      <h1>Data quality</h1>
-      <p class="muted">
-        Findings are computed in the database from the custody data on every request. Nothing is corrected
-        automatically.
-      </p>
-    </div>
+  <UiPage
+    title="Data quality"
+    subtitle="Findings are computed in the database from the custody data on every request. Nothing is corrected automatically."
+  >
+    <template v-if="!error" #toolbar>
+      <UiTabs v-model="scope" :tabs="tabs" />
+    </template>
 
-    <p v-if="error" class="muted" role="alert">The findings could not be loaded.</p>
+    <UiInlineError v-if="error" message="The findings could not be loaded." />
 
-    <UiCard v-else flush>
-      <template #actions>
-        <UiTabs
-          v-model="onlyLatest"
-          :tabs="[
-            { key: 'latest', label: 'Latest month' },
-            { key: 'all', label: 'All months', count: issues.length },
-          ]"
-        />
-      </template>
-      <UiTable :columns="columns" :rows="shown" empty="No findings.">
-        <template #severity="{ row }">
-          <UiPill :tone="severityTone(row.severity)">{{ row.severity.toLowerCase() }}</UiPill>
+    <div v-else>
+      <UiDataTable
+        :columns="columns"
+        :rows="shown"
+        :row-key="(_row, index) => index"
+        empty-text="No findings."
+        empty-icon="check-circle"
+      >
+        <template #cell-severity="{ row }">
+          <UiPill :tone="severityTone(row.severity)" dot>{{ row.severity.toLowerCase() }}</UiPill>
         </template>
-        <template #clientCode="{ row }">
-          <NuxtLink :to="`/clients/${row.clientId}`">{{ row.clientCode }}</NuxtLink>
+        <template #cell-clientCode="{ row }">
+          <NuxtLink class="nowrap" :to="`/clients/${row.clientId}`">{{ row.clientCode }}</NuxtLink>
         </template>
-        <template #checkCode="{ row }">{{ checkLabel(row.checkCode) }}</template>
-        <template #instrument="{ row }">
+        <template #cell-asOf="{ row }"><span class="nowrap tnum">{{ row.asOf }}</span></template>
+        <template #cell-checkCode="{ row }">{{ checkLabel(row.checkCode) }}</template>
+        <template #cell-instrument="{ row }">
           {{ row.instrument }}
-          <div class="muted small">{{ row.custodian }}</div>
+          <div class="small">{{ row.custodian }}</div>
         </template>
-      </UiTable>
-    </UiCard>
-  </div>
+      </UiDataTable>
+    </div>
+  </UiPage>
 </template>
 
 <style scoped>
-.small {
-  font-size: 0.82rem;
+.nowrap {
+  white-space: nowrap;
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// Native select, styled with the component library's tokens (see Field.vue).
 const model = defineModel<string>({ required: true })
 defineProps<{ label: string; options: { value: string; label: string }[] }>()
 const id = useId()
@@ -6,7 +7,7 @@ const id = useId()
 
 <template>
   <div class="field">
-    <label :for="id">{{ label }}</label>
+    <label :for="id"><UiInputLabel :label="label" /></label>
     <select :id="id" v-model="model">
       <option v-for="option in options" :key="option.value" :value="option.value">{{ option.label }}</option>
     </select>
@@ -17,21 +18,21 @@ const id = useId()
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-}
-
-label {
-  font-size: 0.9rem;
-  font-weight: 550;
-  color: var(--text-2);
+  gap: var(--space-xxs);
 }
 
 select {
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text);
+  height: var(--ctl-m);
+  padding: 0 var(--space-s);
+  border: 1px solid var(--neu-25);
+  border-radius: var(--radius-s);
+  background: var(--sur);
+  color: var(--neu);
   font: inherit;
+}
+
+select:focus-visible {
+  outline: none;
+  border-color: var(--pri);
 }
 </style>

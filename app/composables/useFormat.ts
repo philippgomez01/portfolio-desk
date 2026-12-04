@@ -34,8 +34,8 @@ export function useFormat() {
   const dateTime = (iso: string) =>
     new Date(iso).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })
 
-  const severityTone = (severity: string): 'crit' | 'warn' | 'info' =>
-    severity === 'ERROR' ? 'crit' : severity === 'WARNING' ? 'warn' : 'info'
+  const severityTone = (severity: string): 'error' | 'warning' | 'neutral' =>
+    severity === 'ERROR' ? 'error' : severity === 'WARNING' ? 'warning' : 'neutral'
 
   const checkLabel = (code: string) => code.charAt(0) + code.slice(1).toLowerCase().replace(/_/g, ' ')
 

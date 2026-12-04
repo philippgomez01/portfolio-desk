@@ -1,0 +1,50 @@
+/* Brand colours for this application. The component library (app/theme/base.css)
+   derives every tint, surface and state from these seven base values, so this is
+   the only place where a literal colour appears. */
+:root {
+  --pri: #1c5cab;
+  --sur: #ffffff;
+  --neu: #0b0b0b;
+  --info: #35618f;
+  --success: #0a7d0a;
+  --warning: #8a5a00;
+  --error: #b3261e;
+}
+
+[data-theme='dark'] {
+  --pri: #5598e7;
+  --sur: #151516;
+  --neu: #f0efec;
+  --info: #8fb0dc;
+  --success: #5fc75f;
+  --warning: #e8b84a;
+  --error: #f08a84;
+}
+
+/* Page ground: lighter than the library default, which suits dense tables of figures better. */
+:root,
+[data-theme='dark'] {
+  --bg-base: color-mix(in srgb, var(--neu) 5%, var(--sur));
+}
+
+/* Layout helpers used by the pages. */
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-m);
+}
+
+.grid-4 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-m);
+}
+
+a {
+  color: var(--pri);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}

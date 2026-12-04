@@ -14,7 +14,8 @@ export default defineNuxtConfig({
     },
   },
 
-  css: ['~/assets/css/theme.css'],
+  // Order matters: library tokens and component support styles first, then this app's colours.
+  css: ['~/theme/base.css', '~/assets/css/ui-theme.css'],
 
   modules: ['@pinia/nuxt'],
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { chf, pct } = useFormat()
+const { chf, num, pct } = useFormat()
 const { data, error } = await useFetch('/api/clients')
 
 const clients = computed(() => data.value?.clients ?? [])
@@ -17,56 +17,55 @@ const columns = [
 </script>
 
 <template>
-  <div class="stack">
-    <div>
-      <h1>Clients</h1>
-      <p class="muted">Latest month-end valuation for the clients assigned to you.</p>
-    </div>
+  <UiPage title="Clients" subtitle="Latest month-end valuation for the clients assigned to you.">
+    <UiInlineError v-if="error" message="The client list could not be loaded." />
 
-    <p v-if="error" class="muted" role="alert">The client list could not be loaded.</p>
-
-    <template v-else>
+    <div v-else class="stack">
       <div class="grid-4">
-        <UiStat label="Clients" :value="String(clients.length)" />
-        <UiStat label="Assets under supervision" :value="chf(total)" />
-        <UiStat label="Open findings" :value="String(open)" note="Errors and warnings, latest month" />
+        <UiStatCard label="Clients" :value="clients.length" icon="clients" />
+        <UiStatCard label="Assets under supervision" :value="num(total, 0)" unit="CHF" icon="coins" />
+        <UiStatCard
+          label="Open findings"
+          :value="open"
+          icon="shield"
+          :tone="open ? 'warning' : 'success'"
+          sub="Errors and warnings, latest month"
+        />
       </div>
 
-      <UiCard flush>
-        <UiTable :columns="columns" :rows="clients" :row-key="(row) => row.id" empty="No clients are assigned to you.">
-          <template #code="{ row }">
+      <div>
+        <UiDataTable :columns="columns" :rows="clients" empty-text="No clients are assigned to you.">
+          <template #cell-code="{ row }">
             <NuxtLink :to="`/clients/${row.id}`" class="client">{{ row.name }}</NuxtLink>
-            <div class="muted code">{{ row.code }}</div>
+            <div class="small">{{ row.code }}</div>
           </template>
-          <template #asOf="{ row }">{{ row.asOf ?? '–' }}</template>
-          <template #navChf="{ row }">{{ chf(row.navChf) }}</template>
-          <template #periodReturn="{ row }">{{ pct(row.periodReturn) }}</template>
-          <template #ytdReturn="{ row }">{{ pct(row.ytdReturn) }}</template>
-          <template #quality="{ row }">
-            <span class="row pills">
-              <UiPill v-if="row.errors" tone="crit">{{ row.errors }} error{{ row.errors === 1 ? '' : 's' }}</UiPill>
-              <UiPill v-if="row.warnings" tone="warn">
+          <template #cell-asOf="{ row }">{{ row.asOf ?? '–' }}</template>
+          <template #cell-navChf="{ row }"><span class="tnum">{{ chf(row.navChf) }}</span></template>
+          <template #cell-periodReturn="{ row }"><span class="tnum">{{ pct(row.periodReturn) }}</span></template>
+          <template #cell-ytdReturn="{ row }"><span class="tnum">{{ pct(row.ytdReturn) }}</span></template>
+          <template #cell-quality="{ row }">
+            <span class="pills">
+              <UiPill v-if="row.errors" tone="error" dot>{{ row.errors }} error{{ row.errors === 1 ? '' : 's' }}</UiPill>
+              <UiPill v-if="row.warnings" tone="warning" dot>
                 {{ row.warnings }} warning{{ row.warnings === 1 ? '' : 's' }}
               </UiPill>
-              <UiPill v-if="!row.errors && !row.warnings" tone="ok">Clean</UiPill>
+              <UiPill v-if="!row.errors && !row.warnings" tone="success" dot>Clean</UiPill>
             </span>
           </template>
-        </UiTable>
-      </UiCard>
-    </template>
-  </div>
+        </UiDataTable>
+      </div>
+    </div>
+  </UiPage>
 </template>
 
 <style scoped>
 .client {
-  font-weight: 600;
-}
-
-.code {
-  font-size: 0.82rem;
+  font-weight: var(--font-weight-semibold);
 }
 
 .pills {
-  gap: 6px;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-xxs);
 }
 </style>

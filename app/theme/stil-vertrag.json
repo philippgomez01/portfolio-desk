@@ -1,0 +1,136 @@
+{
+  "_": "Stil-Vertrag: EINE Namensliste für beide Profile (Tool = ui-kit, Website = Corsario-Marke). Quelle für utils/uiStyleContract.ts, die Tool-Lints (scripts/lint-*.mjs) und den Test tests/ui-style-contract.test.mjs. Je Eintrag: name (ohne --), tool = Kit-Standard (null = kommt aus der Theme-Datei bzw. gibt es im Profil nicht), alt = deprecated Namen im Kit, marke = Website-Name/gespeicherter Schlüssel, der diesen Vertrags-Namen speist (fehlt = gleich oder nur Tool). Doku: docs/brand-style-guide.md «Stil-Vertrag».",
+  "farben": {
+    "familien": ["pri", "sur", "neu", "info", "success", "warning", "error"],
+    "stufen": ["75", "50", "25"],
+    "grund": "bg-base"
+  },
+  "gruppen": [
+    {
+      "key": "space",
+      "label": "Abstand",
+      "namen": [
+        { "name": "space-xxxs", "tool": "2px", "alt": ["spacing-3xs"] },
+        { "name": "space-xxs", "tool": "4px", "alt": ["spacing-xxs", "space-1"], "marke": "space-1" },
+        { "name": "space-xs", "tool": "8px", "alt": ["spacing-sm", "space-2"], "marke": "space-2" },
+        { "name": "space-s", "tool": "12px", "alt": ["spacing-sm2", "space-3"], "marke": "space-3" },
+        { "name": "space-m", "tool": "16px", "alt": ["spacing-md", "space-4"], "marke": "space-4" },
+        { "name": "space-l", "tool": "24px", "alt": ["spacing-lg"], "marke": "space-6" },
+        { "name": "space-xl", "tool": "32px", "alt": ["spacing-xl"], "marke": "space-7" },
+        { "name": "space-xxl", "tool": "48px", "alt": ["spacing-2xl"], "marke": "space-8" },
+        { "name": "space-xxxl", "tool": "64px", "alt": ["spacing-3xl"], "marke": "space-9" },
+        { "name": "space-xxxxl", "tool": "96px", "alt": [], "marke": "space-10" }
+      ]
+    },
+    {
+      "key": "radius",
+      "label": "Ecken",
+      "alteEingabe": true,
+      "namen": [
+        { "name": "radius-s", "tool": "8px", "alt": ["border-radius-sm", "radius-sm"] },
+        { "name": "radius-m", "tool": "10px", "alt": ["border-radius", "border-radius-md", "radius-md"] },
+        { "name": "radius-l", "tool": "14px", "alt": ["border-radius-lg", "radius-lg"] },
+        { "name": "radius-pill", "tool": "999px", "alt": ["border-radius-pill"] }
+      ]
+    },
+    {
+      "key": "ctl",
+      "label": "Bedien-Höhe",
+      "alteEingabe": true,
+      "namen": [
+        { "name": "ctl-xs", "tool": "28px", "alt": ["control-h-xs"] },
+        { "name": "ctl-s", "tool": "34px", "alt": ["control-h-sm"], "marke": "size-ctl-s" },
+        { "name": "ctl-m", "tool": "42px", "alt": ["control-h"], "marke": "size-ctl-m" },
+        { "name": "ctl-l", "tool": "50px", "alt": [], "marke": "size-ctl-l" },
+        { "name": "ctl-touch", "tool": "60px", "alt": ["control-h-touch"] }
+      ]
+    },
+    {
+      "key": "icon",
+      "label": "Symbol-Grösse",
+      "namen": [
+        { "name": "icon-s", "tool": "16px", "alt": [], "marke": "size-icon-s" },
+        { "name": "icon-m", "tool": "20px", "alt": [], "marke": "size-icon-m" },
+        { "name": "icon-l", "tool": "24px", "alt": [], "marke": "size-icon-l" }
+      ]
+    },
+    {
+      "key": "motion",
+      "label": "Bewegung",
+      "namen": [
+        { "name": "dur-s", "tool": "120ms", "alt": ["duration-fast"] },
+        { "name": "dur-m", "tool": "200ms", "alt": ["duration-base"], "marke": "dur" },
+        { "name": "dur-l", "tool": "320ms", "alt": ["duration-slow"] },
+        { "name": "ease", "tool": "cubic-bezier(0.2, 0, 0, 1)", "alt": ["ease-standard"] }
+      ]
+    },
+    {
+      "key": "shadow",
+      "label": "Schatten",
+      "alteEingabe": true,
+      "namen": [
+        { "name": "shadow-s", "tool": null, "alt": ["shadow-sm"] },
+        { "name": "shadow-m", "tool": null, "alt": ["shadow-md"] },
+        { "name": "shadow-l", "tool": null, "alt": ["shadow-lg"] }
+      ]
+    },
+    {
+      "key": "font",
+      "label": "Schrift",
+      "namen": [
+        { "name": "font-heading", "tool": null, "alt": ["font-display"] },
+        { "name": "font-paragraph", "tool": null, "alt": ["font-sans"], "marke": "font-body" },
+        { "name": "font-code", "tool": null, "alt": ["font-mono"] },
+        { "name": "font-subheading", "tool": "var(--font-heading)", "alt": [] },
+        { "name": "font-buttons", "tool": "var(--font-paragraph)", "alt": [] },
+        { "name": "font-nav", "tool": "var(--font-paragraph)", "alt": [] },
+        { "name": "font-label", "tool": "var(--font-paragraph)", "alt": [] },
+        { "name": "font-blockquote", "tool": "var(--font-paragraph)", "alt": [], "marke": "font-quote" }
+      ]
+    }
+  ],
+  "ohneNeuenNamen": [
+    { "name": "spacing-xs", "tool": "6px" },
+    { "name": "spacing-md2", "tool": "20px" }
+  ],
+  "textRollen": [
+    {"name": "hint", "gruppe": "text", "label": "Hinweis", "default": "p-xxs", "wofuer": "kleinster Text: Zeitstempel, Fussnoten, Zusatzzeilen"},
+    {"name": "hint-strong", "gruppe": "text", "label": "Hinweis betont", "default": "sh-xxs", "wofuer": "Zähler, kleinste Überzeilen, Absender in Blasen"},
+    {"name": "meta", "gruppe": "text", "label": "Zusatzangabe", "default": "p-xs", "wofuer": "Nebeninfos, Untertitel, Hilfetexte"},
+    {"name": "meta-strong", "gruppe": "text", "label": "Zusatzangabe betont", "default": "sh-xxs", "wofuer": "kleine Überzeilen, Status, kleine Knöpfe"},
+    {"name": "small", "gruppe": "text", "label": "Kleiner Text", "default": "p-s", "wofuer": "Listen, Zeilen, Bedienflächen"},
+    {"name": "small-strong", "gruppe": "text", "label": "Kleiner Text betont", "default": "sh-xxs", "wofuer": "Zeilen-Titel, Abschnittsköpfe in Panels"},
+    {"name": "body", "gruppe": "text", "label": "Fliesstext", "default": "p-m", "wofuer": "Beschreibungen, Dialogtext"},
+    {"name": "body-strong", "gruppe": "text", "label": "Fliesstext betont", "default": "sh-xs", "wofuer": "kleine Überschriften"},
+    {"name": "large", "gruppe": "text", "label": "Grosser Text", "default": "p-l", "wofuer": "hervorgehobene Zeilen, mobile Listen"},
+    {"name": "large-strong", "gruppe": "text", "label": "Grosser Text betont", "default": "sh-xs", "wofuer": "Titel in Karten und Listen"},
+    {"name": "lead", "gruppe": "text", "label": "Einleitung", "default": "p-xl", "wofuer": "Einleitungssätze, grosse Zeilen"},
+    {"name": "lead-strong", "gruppe": "text", "label": "Einleitung betont", "default": "sh-s", "wofuer": "Dialog- und Blatt-Titel"},
+    {"name": "intro", "gruppe": "text", "label": "Grosse Aussage", "default": "p-xxl", "wofuer": "sehr grosser Fliesstext"},
+    {"name": "intro-strong", "gruppe": "text", "label": "Grosse Aussage betont", "default": "sh-m", "wofuer": "Abschnitts- und Detail-Titel, kleine Kennzahlen"},
+    {"name": "title", "gruppe": "titel", "label": "Titel", "default": "h-xxs", "wofuer": "Titel in Leerzuständen und Bestätigungen"},
+    {"name": "title-page", "gruppe": "titel", "label": "Seitentitel", "default": "h-xs", "wofuer": "UiPage, UiPageHeader, öffentliche Seiten"},
+    {"name": "title-large", "gruppe": "titel", "label": "Grosser Titel", "default": "h-s", "wofuer": "Seiten-Aufmacher, Panel-Kapitel"},
+    {"name": "title-hero", "gruppe": "titel", "label": "Aufmacher", "default": "h-m", "wofuer": "grosse Zeichen und Platzhalter"},
+    {"name": "display", "gruppe": "titel", "label": "Anzeige", "default": "h-xl", "wofuer": "Countdown, Schriftprobe"},
+    {"name": "button", "gruppe": "bedienung", "label": "Knopf", "default": "p-btn", "wofuer": "UiButton"},
+    {"name": "label", "gruppe": "bedienung", "label": "Feld-Label", "default": "p-lbl", "wofuer": "Labels an Eingaben"},
+    {"name": "value", "gruppe": "bedienung", "label": "Feldwert", "default": "p-val", "wofuer": "Werte in Eingaben"},
+    {"name": "nav", "gruppe": "bedienung", "label": "Navigation", "default": "p-nav", "wofuer": "Reiter, Sidebar, Listen-Ansichten"},
+    {"name": "nav-active", "gruppe": "bedienung", "label": "Navigation aktiv", "default": "p-nav-active", "wofuer": "aktiver Eintrag"},
+    {"name": "quote", "gruppe": "bedienung", "label": "Zitat", "default": "p-bq", "wofuer": "Zitate"},
+    {"name": "touch", "gruppe": "bedienung", "label": "Touch-Text", "default": "sh-xl", "wofuer": "Bausteine mit size=\"touch\""},
+    {"name": "emphasis", "gruppe": "ort", "label": "Hervorhebung", "base": "lead-strong", "wofuer": "betonter Name/Titel ohne eigene Grössen-Vorgabe"},
+    {"name": "table-head", "gruppe": "ort", "label": "Tabellenkopf", "base": "small-strong", "wofuer": "UiListTable, UiDataTable, Zeit-Tabellen"},
+    {"name": "table-cell", "gruppe": "ort", "label": "Tabellenzelle", "base": "small", "wofuer": "Zeilen in Tabellen"},
+    {"name": "menu", "gruppe": "ort", "label": "Menü-Eintrag", "base": "small", "wofuer": "Kebab-, Auswahl- und Spaltenmenüs"},
+    {"name": "title-card", "gruppe": "ort", "label": "Karten-Titel", "base": "large-strong", "wofuer": "UiCard"},
+    {"name": "title-dialog", "gruppe": "ort", "label": "Dialog-Titel", "base": "lead-strong", "wofuer": "LayoutModal, LayoutDrawer, LayoutSidePanel, Blätter"},
+    {"name": "title-section", "gruppe": "ort", "label": "Abschnitts-Titel", "base": "intro-strong", "wofuer": "UiSectionHeader"},
+    {"name": "kpi", "gruppe": "ort", "label": "Kennzahl", "base": "title-page", "wofuer": "UiStatStrip, Diagramm-Mitte, Zahlenfeld"},
+    {"name": "kpi-large", "gruppe": "ort", "label": "Kennzahl gross", "base": "title-large", "wofuer": "UiStatCard"},
+    {"name": "code", "gruppe": "ort", "label": "Code", "base": "meta", "wofuer": "Farbwerte, Variablen-Namen"}
+  ],
+  "textZiele": ["h-xxl", "h-xl", "h-l", "h-m", "h-s", "h-xs", "h-xxs", "sh-xxl", "sh-xl", "sh-l", "sh-m", "sh-s", "sh-xs", "sh-xxs", "p-xxl", "p-xl", "p-l", "p-m", "p-s", "p-xs", "p-xxs", "p-btn", "p-lbl", "p-val", "p-nav", "p-nav-active", "p-bq"],
+  "abgeleiteteRollen": ["media-bg", "media-panel", "media-panel-2", "on-media", "media-fill", "media-fill-hover", "media-line", "media-line-strong", "media-scrim", "media-scrim-strong", "color-star"]
+}

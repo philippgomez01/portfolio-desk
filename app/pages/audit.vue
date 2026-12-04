@@ -12,31 +12,24 @@ const columns = [
 </script>
 
 <template>
-  <div class="stack">
-    <div>
-      <h1>Audit log</h1>
-      <p class="muted">
-        The 200 most recent entries. The table is append-only: the database rejects any change or deletion.
-      </p>
+  <UiPage
+    title="Audit log"
+    subtitle="The 200 most recent entries. The table is append-only: the database rejects any change or deletion."
+  >
+    <UiInlineError v-if="error" message="The audit log could not be loaded." />
+
+    <div v-else>
+      <UiDataTable :columns="columns" :rows="data?.entries ?? []" empty-text="No entries yet." empty-icon="history">
+        <template #cell-at="{ row }"><span class="nowrap tnum">{{ dateTime(String(row.at)) }}</span></template>
+        <template #cell-userEmail="{ row }">{{ row.userEmail ?? '–' }}</template>
+        <template #cell-action="{ row }"><code class="mono">{{ row.action }}</code></template>
+        <template #cell-entity="{ row }">{{ row.entity ?? '–' }}</template>
+        <template #cell-meta="{ row }">
+          <code v-if="row.meta" class="mono meta">{{ JSON.stringify(row.meta) }}</code>
+        </template>
+      </UiDataTable>
     </div>
-
-    <p v-if="error" class="muted" role="alert">The audit log could not be loaded.</p>
-
-    <UiCard v-else flush>
-      <UiTable :columns="columns" :rows="data?.entries ?? []" :row-key="(row) => row.id" empty="No entries yet.">
-        <template #at="{ row }"><span class="nowrap num">{{ dateTime(String(row.at)) }}</span></template>
-        <template #userEmail="{ row }">{{ row.userEmail ?? '–' }}</template>
-        <template #action="{ row }"><code>{{ row.action }}</code></template>
-        <template #entity="{ row }">
-          <span v-if="row.entity">{{ row.entity }}</span>
-          <span v-else>–</span>
-        </template>
-        <template #meta="{ row }">
-          <code v-if="row.meta" class="meta">{{ JSON.stringify(row.meta) }}</code>
-        </template>
-      </UiTable>
-    </UiCard>
-  </div>
+  </UiPage>
 </template>
 
 <style scoped>
@@ -44,13 +37,7 @@ const columns = [
   white-space: nowrap;
 }
 
-code {
-  font-family: var(--mono);
-  font-size: 0.85rem;
-}
-
 .meta {
-  color: var(--text-2);
   overflow-wrap: anywhere;
 }
 </style>

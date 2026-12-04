@@ -15,7 +15,8 @@ Nuxt 4 (client-rendered UI + Nitro API), TypeScript, PostgreSQL, Prisma 7 with `
 - **The model never writes SQL and never sees a client name.** It gets facts or tool results keyed by client code.
 - **Model-written text passes `checkNarrative` before it is stored.**
 - **Server utilities are imported explicitly** (relative imports), so they run unchanged under Vitest.
-- **UI uses the components in `app/components/ui`** and the CSS variables in `theme.css`. No literal colours in components. This repository deliberately does not use a shared component library.
+- **UI uses the components in `app/components/ui`.** They are a vendored subset of a shared component library (see `app/components/ui/README.md`): do not edit them here, and do not build raw buttons, tables or cards next to them. The two local form controls live in `app/components/form`.
+- **Colours come only from `app/assets/css/ui-theme.css`.** No literal colours in components or pages.
 - **Schema changes**: edit `schema.prisma`, run `pnpm db:migrate`. Views, constraints and triggers go in a hand-written migration (`prisma migrate dev --create-only`).
 - Prisma CLI and client stay on the same major version (7).
 
