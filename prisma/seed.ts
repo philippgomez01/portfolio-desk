@@ -177,6 +177,75 @@ const flows = [
   { client: 'FAM-003', custodian: 'rocher', cash: 'CASH_EUR', date: '2026-05-08', amount: -150_000 },
 ]
 
+/**
+ * Reference indices, hedged to CHF: a mix of the equity and bond markets the
+ * instruments above trade in, plus a little noise of their own. The noise has
+ * its own generator, so adding the indices does not change any portfolio
+ * figure above.
+ */
+const benchmarks = [
+  { code: 'CONS_CHF', name: 'Conservative CHF index, hedged (25% equities)', equity: 0.25, clients: ['FAM-002'] },
+  { code: 'BAL_CHF', name: 'Balanced CHF index, hedged (50% equities)', equity: 0.5, clients: ['FAM-001'] },
+  { code: 'GROWTH_CHF', name: 'Growth CHF index, hedged (75% equities)', equity: 0.75, clients: ['FAM-003'] },
+]
+const EQUITY_MARKET = ['EQ_CH', 'EQ_US', 'EQ_EU', 'FD_GLOB']
+const BOND_MARKET = ['BD_CH', 'BD_EU']
+const benchRand = mulberry32(42)
+const benchGauss = () => (benchRand() + benchRand() + benchRand() + benchRand() - 2) * Math.sqrt(3)
+
+/** Stress scenarios. Shocks are fractions: -0.25 is minus 25%. */
+const scenarios: {
+  code: string
+  name: string
+  description: string
+  shocks: { kind: 'ASSET_CLASS' | 'CURRENCY'; key: string; shock: number }[]
+}[] = [
+  {
+    code: 'EQUITY_CRASH',
+    name: 'Equity sell-off',
+    description: 'Listed equities fall by a quarter; equity funds and private equity follow with a lag.',
+    shocks: [
+      { kind: 'ASSET_CLASS', key: 'EQUITY', shock: -0.25 },
+      { kind: 'ASSET_CLASS', key: 'FUND', shock: -0.18 },
+      { kind: 'ASSET_CLASS', key: 'PRIVATE_EQUITY', shock: -0.15 },
+    ],
+  },
+  {
+    code: 'RATES_UP',
+    name: 'Rates up 2 points',
+    description: 'Bond prices fall, property is revalued down, funds lose a little.',
+    shocks: [
+      { kind: 'ASSET_CLASS', key: 'BOND', shock: -0.08 },
+      { kind: 'ASSET_CLASS', key: 'REAL_ESTATE', shock: -0.1 },
+      { kind: 'ASSET_CLASS', key: 'FUND', shock: -0.04 },
+    ],
+  },
+  {
+    code: 'CHF_STRONG',
+    name: 'Strong franc',
+    description: 'Safe-haven flows: every foreign currency loses against the Swiss franc.',
+    shocks: [
+      { kind: 'CURRENCY', key: 'USD', shock: -0.1 },
+      { kind: 'CURRENCY', key: 'EUR', shock: -0.07 },
+      { kind: 'CURRENCY', key: 'GBP', shock: -0.08 },
+      { kind: 'CURRENCY', key: 'JPY', shock: -0.06 },
+    ],
+  },
+  {
+    code: 'STAGFLATION',
+    name: 'Stagflation',
+    description: 'Equities and bonds fall together, property softens, the dollar weakens.',
+    shocks: [
+      { kind: 'ASSET_CLASS', key: 'EQUITY', shock: -0.15 },
+      { kind: 'ASSET_CLASS', key: 'FUND', shock: -0.12 },
+      { kind: 'ASSET_CLASS', key: 'BOND', shock: -0.06 },
+      { kind: 'ASSET_CLASS', key: 'REAL_ESTATE', shock: -0.05 },
+      { kind: 'ASSET_CLASS', key: 'PRIVATE_EQUITY', shock: -0.1 },
+      { kind: 'CURRENCY', key: 'USD', shock: -0.05 },
+    ],
+  },
+]
+
 const users: { email: string; name: string; role: Role; clients: string[] }[] = [
   { email: 'admin@portfolio-desk.test', name: 'Alex Admin', role: 'ADMIN', clients: [] },
   { email: 'advisor.one@portfolio-desk.test', name: 'Robin Advisor', role: 'ADVISOR', clients: ['FAM-001', 'FAM-002'] },
@@ -189,8 +258,14 @@ const users: { email: string; name: string; role: Role; clients: string[] }[] = 
 async function main() {
   // The audit log is append-only by design and is left alone.
   await prisma.$executeRawUnsafe(
-    'TRUNCATE report, cash_flow, "position", fx_rate, instrument, account, custodian, user_client, session, client, app_user CASCADE',
+    'TRUNCATE report, import_batch, cash_flow, "position", fx_rate, instrument, account, custodian, user_client, session, client, benchmark_level, benchmark, scenario_shock, scenario, app_user CASCADE',
   )
+
+  for (const s of scenarios) {
+    await prisma.scenario.create({
+      data: { code: s.code, name: s.name, description: s.description, shocks: { create: s.shocks } },
+    })
+  }
 
   // FX: monthly rates. JPY has none at all and GBP stops two months early.
   // Planted defects 1 and 2 (MISSING_FX_RATE, STALE_FX_RATE).
@@ -225,9 +300,30 @@ async function main() {
   prices.EQ_UK![last - 1] = prices.EQ_UK![last - 2]!
   prices.EQ_UK![last] = prices.EQ_UK![last - 2]!
 
+  // Market returns, equally weighted within equities and within bonds.
+  const marketReturn = (keys: string[], i: number) =>
+    keys.reduce((sum, k) => sum + prices[k]![i]! / prices[k]![i - 1]! - 1, 0) / keys.length
+  const benchmarkId: Record<string, string> = {}
+  for (const b of benchmarks) {
+    let level = 100
+    const levels = monthEnds.map((asOf, i) => {
+      if (i > 0) {
+        const r = b.equity * marketReturn(EQUITY_MARKET, i) + (1 - b.equity) * marketReturn(BOND_MARKET, i)
+        level *= 1 + r + 0.003 * benchGauss()
+      }
+      return { asOf, level: Number(level.toFixed(4)) }
+    })
+    const created = await prisma.benchmark.create({
+      data: { code: b.code, name: b.name, levels: { create: levels } },
+    })
+    for (const code of b.clients) benchmarkId[code] = created.id
+  }
+
   const clientId: Record<string, string> = {}
   for (const client of clients) {
-    const created = await prisma.client.create({ data: { code: client.code, name: client.name } })
+    const created = await prisma.client.create({
+      data: { code: client.code, name: client.name, benchmarkId: benchmarkId[client.code] ?? null },
+    })
     clientId[client.code] = created.id
 
     for (const account of client.accounts) {

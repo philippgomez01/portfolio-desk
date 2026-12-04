@@ -6,7 +6,7 @@ const auth = useAuthStore()
 const { chf, num, pct, assetClass, dateTime, severityTone, checkLabel } = useFormat()
 
 const id = String(route.params.id)
-const { data, error } = await useFetch(`/api/clients/${id}`)
+const { data, error, refresh } = await useFetch(`/api/clients/${id}`)
 const { data: reportData, refresh: refreshReports } = await useFetch(`/api/clients/${id}/reports`)
 
 const tab = ref('overview')
@@ -48,10 +48,24 @@ const breakdowns = computed(() => [
 const tabs = computed(() => [
   { id: 'overview', label: 'Overview' },
   { id: 'positions', label: 'Positions', count: data.value?.positions.length },
+  { id: 'risk', label: 'Risk' },
+  { id: 'stress', label: 'Stress test' },
   { id: 'quality', label: 'Data quality', count: issues.value.length },
+  { id: 'import', label: 'Custody files' },
   { id: 'report', label: 'Monthly report' },
   { id: 'ask', label: 'Ask' },
 ])
+
+// A month-end where not every account has delivered its custody file.
+const incomplete = computed(() => {
+  const c = data.value?.completeness.find((r) => r.asOf === data.value?.asOf)
+  return c && c.accountsReported < c.accountsTotal ? c : null
+})
+
+async function onLoaded() {
+  await refresh()
+  period.value = data.value?.asOf ?? period.value
+}
 
 type Position = NonNullable<typeof data.value>['positions'][number]
 type Issue = (typeof issues.value)[number]
@@ -119,6 +133,31 @@ async function generate() {
 const unknownNumbers = (notes: unknown): string[] =>
   (notes as { unknownNumbers?: string[] } | null)?.unknownNumbers ?? []
 
+// Four-eyes review: someone other than the author approves or rejects.
+const rejecting = ref<string | null>(null)
+const rejectNote = ref('')
+const reviewing = ref<string | null>(null)
+const reviewError = ref<Record<string, string>>({})
+
+async function review(reportId: string, decision: 'APPROVED' | 'REJECTED') {
+  reviewing.value = reportId
+  reviewError.value = { ...reviewError.value, [reportId]: '' }
+  try {
+    await $fetch(`/api/reports/${reportId}/review`, {
+      method: 'POST',
+      body: decision === 'REJECTED' ? { decision, note: rejectNote.value } : { decision },
+    })
+    rejecting.value = null
+    rejectNote.value = ''
+    await refreshReports()
+  } catch (err) {
+    const message = (err as { data?: { message?: string } }).data?.message
+    reviewError.value = { ...reviewError.value, [reportId]: message ?? 'The review could not be saved.' }
+  } finally {
+    reviewing.value = null
+  }
+}
+
 // --- questions --------------------------------------------------------------
 
 const question = ref('')
@@ -168,6 +207,15 @@ async function ask(text = question.value) {
         :body="`${blocking.length} open finding${blocking.length === 1 ? '' : 's'} affect${blocking.length === 1 ? 's' : ''} this valuation.`"
       >
         <template #actions><UiButton variant="ghost" @click="tab = 'quality'">Review</UiButton></template>
+      </UiBanner>
+
+      <UiBanner
+        v-if="incomplete"
+        tone="warning"
+        title="Custody files missing"
+        :body="`${incomplete.accountsReported} of ${incomplete.accountsTotal} accounts have delivered a file for ${incomplete.asOf}. Figures for this date are understated.`"
+      >
+        <template #actions><UiButton variant="ghost" @click="tab = 'import'">Load files</UiButton></template>
       </UiBanner>
 
       <template v-if="tab === 'overview'">
@@ -241,6 +289,20 @@ async function ask(text = question.value) {
         </UiListTable>
       </div>
 
+      <ClientRiskPanel v-else-if="tab === 'risk' && data.asOf" :client-id="id" :as-of="data.asOf" />
+
+      <ClientStressPanel v-else-if="tab === 'stress' && data.asOf" :client-id="id" :as-of="data.asOf" />
+
+      <ClientImportPanel
+        v-else-if="tab === 'import'"
+        :client-id="id"
+        :accounts="data.accounts"
+        :dates="data.dates"
+        :completeness="data.completeness"
+        :imports="data.imports"
+        @loaded="onLoaded"
+      />
+
       <div v-else-if="tab === 'quality'">
         <UiListTable
           v-model:sort="findings.sort.value"
@@ -298,12 +360,47 @@ async function ask(text = question.value) {
             <template #actions>
               <UiPill v-if="report.guardPassed" tone="success" icon="check">Figures verified</UiPill>
               <UiPill v-else tone="error" icon="alert-triangle">Check failed · do not distribute</UiPill>
+              <UiPill v-if="report.status === 'APPROVED'" tone="success" icon="check-circle">Approved</UiPill>
+              <UiPill v-else-if="report.status === 'REJECTED'" tone="error" icon="x-circle">Rejected</UiPill>
+              <UiPill v-else-if="report.guardPassed" tone="warning" icon="clock">Awaiting second review</UiPill>
             </template>
           </UiSectionHeader>
           <p class="small">
             {{ report.generator === 'template' ? 'Standard template' : `Written by ${report.generator}` }} ·
-            {{ report.createdBy }} · {{ dateTime(String(report.createdAt)) }}
+            generated by {{ report.createdBy }} · {{ dateTime(String(report.createdAt)) }}
+            <template v-if="report.reviewedBy">
+              · {{ report.status === 'APPROVED' ? 'approved' : 'rejected' }} by {{ report.reviewedBy }},
+              {{ dateTime(String(report.reviewedAt)) }}
+            </template>
           </p>
+          <p v-if="report.reviewNote" class="small note">Review note: {{ report.reviewNote }}</p>
+
+          <div v-if="report.guardPassed" class="row review">
+            <UiButton
+              variant="ghost"
+              icon="download"
+              :href="`/api/reports/${report.id}/pdf`"
+            >
+              {{ report.status === 'APPROVED' ? 'PDF' : 'PDF (draft)' }}
+            </UiButton>
+            <template v-if="report.canReview && rejecting !== report.id">
+              <UiButton icon="check" :loading="reviewing === report.id" @click="review(report.id, 'APPROVED')">
+                Approve
+              </UiButton>
+              <UiButton variant="ghost" icon="x" @click="rejecting = report.id">Reject</UiButton>
+            </template>
+            <span v-else-if="report.status === 'DRAFT' && report.createdById === auth.user?.id" class="small">
+              A second person has to approve reports you generated.
+            </span>
+          </div>
+          <form v-if="rejecting === report.id" class="row end reject" @submit.prevent="review(report.id, 'REJECTED')">
+            <div class="question"><UiInput v-model="rejectNote" label="Reason for rejecting" /></div>
+            <UiButton variant="ghost" @click="rejecting = null">Cancel</UiButton>
+            <UiButton type="submit" icon="x" :loading="reviewing === report.id" :disabled="rejectNote.trim().length < 3">
+              Reject
+            </UiButton>
+          </form>
+          <UiInlineError :message="reviewError[report.id] ?? ''" />
           <UiInlineError v-if="!report.guardPassed">
             <span v-if="unknownNumbers(report.guardNotes).length">
               Figures not found in the data: {{ unknownNumbers(report.guardNotes).join(', ') }}.
@@ -365,6 +462,18 @@ async function ask(text = question.value) {
 
 .hint {
   margin-bottom: var(--space-s);
+}
+
+.review,
+.reject {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s);
+  margin-top: var(--space-s);
+}
+
+.note {
+  margin-top: var(--space-xxs);
 }
 
 .alloc {

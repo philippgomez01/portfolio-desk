@@ -62,27 +62,44 @@ function quotedText(facts: ReportFacts): string[] {
   ]
 }
 
-export function checkNarrative(narrative: string, facts: ReportFacts): GuardResult {
+/**
+ * Numbers in `text` that are not numbers of `facts`. Strings in `quoted` are
+ * names and texts that may contain digits (dates, coupons); they are removed
+ * from the text first, and their own numbers are allowed.
+ */
+export function findUnknownNumbers(text: string, facts: unknown, quoted: string[], extraAllowed: number[] = []): string[] {
   // Longest first, so that one name containing another is removed whole.
-  let text = narrative
-  for (const quoted of quotedText(facts).sort((a, b) => b.length - a.length)) {
-    if (quoted) text = text.split(quoted).join(' ')
+  let rest = text
+  for (const q of [...quoted].sort((a, b) => b.length - a.length)) {
+    if (q) rest = rest.split(q).join(' ')
   }
 
-  const allowed = allowedNumbers(facts)
-  const unknown = new Set<string>()
+  const allowed: number[] = [...extraAllowed]
+  const walk = (value: unknown): void => {
+    if (typeof value === 'number' && Number.isFinite(value)) allowed.push(Math.abs(value))
+    else if (Array.isArray(value)) value.forEach(walk)
+    else if (value && typeof value === 'object') Object.values(value).forEach(walk)
+  }
+  walk(facts)
+  for (const q of quoted) for (const n of numbersIn(q)) allowed.push(n.value)
 
-  for (const { written, value } of numbersIn(text)) {
+  const unknown = new Set<string>()
+  for (const { written, value } of numbersIn(rest)) {
     if (!allowed.some((a) => Math.abs(a - value) < TOLERANCE)) unknown.add(written)
   }
+  return [...unknown]
+}
+
+export function checkNarrative(narrative: string, facts: ReportFacts): GuardResult {
+  const unknown = findUnknownNumbers(narrative, facts, quotedText(facts), allowedNumbers(facts))
 
   const hasProblems =
     facts.dataQuality.errors > 0 || facts.dataQuality.warnings > 0 || facts.dataQuality.unvaluedPositions > 0
   const missingQualityNote = hasProblems && !/data[\s-]quality/i.test(narrative)
 
   return {
-    passed: unknown.size === 0 && !missingQualityNote,
-    unknownNumbers: [...unknown],
+    passed: unknown.length === 0 && !missingQualityNote,
+    unknownNumbers: unknown,
     missingQualityNote,
   }
 }

@@ -20,10 +20,22 @@ export default defineEventHandler(async (event) => {
       guardPassed: true,
       guardNotes: true,
       createdAt: true,
+      createdById: true,
       createdBy: { select: { name: true } },
+      status: true,
+      reviewedAt: true,
+      reviewNote: true,
+      reviewedBy: { select: { name: true } },
     },
   })
   return {
-    reports: reports.map((r) => ({ ...r, period: r.period.toISOString().slice(0, 10), createdBy: r.createdBy.name })),
+    reports: reports.map((r) => ({
+      ...r,
+      period: r.period.toISOString().slice(0, 10),
+      createdBy: r.createdBy.name,
+      reviewedBy: r.reviewedBy?.name ?? null,
+      // Whether this user may review it: not their own, a draft, figures verified.
+      canReview: user.role !== 'AUDITOR' && r.status === 'DRAFT' && r.guardPassed && r.createdById !== user.id,
+    })),
   }
 })

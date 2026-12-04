@@ -182,6 +182,199 @@ export function getIssues(
              cl.code, i.name`
 }
 
+// --- risk against the benchmark ---------------------------------------------
+
+export interface RiskSeriesRow {
+  asOf: string
+  periodReturn: number | null
+  benchmarkReturn: number | null
+  cumulativeReturn: number
+  benchmarkCumulativeReturn: number
+  drawdown: number
+}
+
+export function getRiskSeries(clientId: string): Promise<RiskSeriesRow[]> {
+  return usePrisma().$queryRaw<RiskSeriesRow[]>`
+    SELECT
+      to_char(as_of, 'YYYY-MM-DD')          AS "asOf",
+      period_return::float8                 AS "periodReturn",
+      benchmark_return::float8              AS "benchmarkReturn",
+      cumulative_return::float8             AS "cumulativeReturn",
+      benchmark_cumulative_return::float8   AS "benchmarkCumulativeReturn",
+      drawdown::float8                      AS drawdown
+    FROM v_client_risk_series
+    WHERE client_id = ${clientId}
+    ORDER BY as_of`
+}
+
+export interface RiskSummary {
+  benchmark: string | null
+  months: number
+  totalReturn: number | null
+  benchmarkTotalReturn: number | null
+  volatility: number | null
+  benchmarkVolatility: number | null
+  trackingError: number | null
+  informationRatio: number | null
+  beta: number | null
+  correlation: number | null
+  maxDrawdown: number | null
+  worstMonth: number | null
+  bestMonth: number | null
+}
+
+export async function getRiskSummary(clientId: string): Promise<RiskSummary | null> {
+  const rows = await usePrisma().$queryRaw<RiskSummary[]>`
+    SELECT
+      b.name                              AS benchmark,
+      r.months::int                       AS months,
+      r.total_return::float8              AS "totalReturn",
+      r.benchmark_total_return::float8    AS "benchmarkTotalReturn",
+      r.volatility::float8                AS volatility,
+      r.benchmark_volatility::float8      AS "benchmarkVolatility",
+      r.tracking_error::float8            AS "trackingError",
+      r.information_ratio::float8         AS "informationRatio",
+      r.beta::float8                      AS beta,
+      r.correlation::float8               AS correlation,
+      r.max_drawdown::float8              AS "maxDrawdown",
+      r.worst_month::float8               AS "worstMonth",
+      r.best_month::float8                AS "bestMonth"
+    FROM v_client_risk r
+    JOIN client c          ON c.id = r.client_id
+    LEFT JOIN benchmark b  ON b.id = c.benchmark_id
+    WHERE r.client_id = ${clientId}`
+  return rows[0] ?? null
+}
+
+export interface ContributionRow {
+  assetClass: string
+  /** Contribution in the month ending on the valuation date. */
+  month: number | null
+  /** Sum of the monthly contributions in the calendar year to date. */
+  ytd: number | null
+}
+
+export function getContributions(clientId: string, asOf: string): Promise<ContributionRow[]> {
+  return usePrisma().$queryRaw<ContributionRow[]>`
+    SELECT
+      asset_class::text                                                         AS "assetClass",
+      SUM(contribution) FILTER (WHERE as_of = ${asOf}::date)::float8            AS month,
+      SUM(contribution)::float8                                                 AS ytd
+    FROM v_return_contribution
+    WHERE client_id = ${clientId}
+      AND as_of <= ${asOf}::date
+      AND date_trunc('year', as_of::timestamp) = date_trunc('year', ${asOf}::date::timestamp)
+    GROUP BY asset_class
+    ORDER BY SUM(contribution) DESC`
+}
+
+export interface CompletenessRow {
+  asOf: string
+  accountsTotal: number
+  accountsReported: number
+}
+
+export function getCompleteness(clientId: string): Promise<CompletenessRow[]> {
+  return usePrisma().$queryRaw<CompletenessRow[]>`
+    SELECT
+      to_char(as_of, 'YYYY-MM-DD')  AS "asOf",
+      accounts_total::int           AS "accountsTotal",
+      accounts_reported::int        AS "accountsReported"
+    FROM v_snapshot_completeness
+    WHERE client_id = ${clientId}
+    ORDER BY as_of DESC`
+}
+
+// --- stress scenarios -------------------------------------------------------
+
+export interface Shock {
+  kind: 'ASSET_CLASS' | 'CURRENCY'
+  key: string
+  /** Fraction: -0.25 means minus 25%. */
+  shock: number
+}
+
+export interface ScenarioRow {
+  code: string
+  name: string
+  description: string
+  shocks: Shock[]
+}
+
+export async function listScenarios(): Promise<ScenarioRow[]> {
+  const rows = await usePrisma().scenario.findMany({
+    orderBy: { name: 'asc' },
+    select: { code: true, name: true, description: true, shocks: { select: { kind: true, key: true, shock: true } } },
+  })
+  return rows.map((r) => ({ ...r, shocks: r.shocks.map((s) => ({ ...s, shock: Number(s.shock) })) }))
+}
+
+export interface StressRow {
+  instrument: string
+  assetClass: string
+  currency: string
+  custodian: string
+  valueChf: number
+  classShock: number
+  fxShock: number
+  stressedValueChf: number
+  impactChf: number
+}
+
+/** Every valued position revalued under the shocks (SQL function stress_positions). */
+export function stressPositions(clientId: string, asOf: string, shocks: Shock[]): Promise<StressRow[]> {
+  return usePrisma().$queryRaw<StressRow[]>`
+    SELECT
+      i.name                          AS instrument,
+      s.asset_class                   AS "assetClass",
+      s.currency,
+      cu.name                         AS custodian,
+      s.value_chf::float8             AS "valueChf",
+      s.class_shock::float8           AS "classShock",
+      s.fx_shock::float8              AS "fxShock",
+      s.stressed_value_chf::float8    AS "stressedValueChf",
+      s.impact_chf::float8            AS "impactChf"
+    FROM stress_positions(${clientId}, ${asOf}::date, ${JSON.stringify(shocks)}::jsonb) s
+    JOIN "position" p  ON p.id = s.position_id
+    JOIN instrument i  ON i.id = p.instrument_id
+    JOIN account a     ON a.id = p.account_id
+    JOIN custodian cu  ON cu.id = a.custodian_id
+    ORDER BY s.impact_chf, s.value_chf DESC`
+}
+
+export interface StressBucketRow {
+  dimension: 'total' | 'asset_class' | 'currency'
+  bucket: string
+  valueChf: number
+  stressedValueChf: number
+  impactChf: number
+  /** Impact of this bucket as a fraction of the whole valued portfolio. */
+  impactOfNav: number | null
+}
+
+/** Totals of stress_positions by asset class, by currency and overall, in one pass. */
+export function stressSummary(clientId: string, asOf: string, shocks: Shock[]): Promise<StressBucketRow[]> {
+  return usePrisma().$queryRaw<StressBucketRow[]>`
+    WITH s AS (
+      SELECT * FROM stress_positions(${clientId}, ${asOf}::date, ${JSON.stringify(shocks)}::jsonb)
+    ),
+    total AS (SELECT SUM(value_chf) AS nav FROM s)
+    SELECT
+      CASE
+        WHEN GROUPING(s.asset_class) = 0 THEN 'asset_class'
+        WHEN GROUPING(s.currency) = 0    THEN 'currency'
+        ELSE 'total'
+      END                                                      AS dimension,
+      COALESCE(s.asset_class, s.currency, 'TOTAL')             AS bucket,
+      SUM(s.value_chf)::float8                                 AS "valueChf",
+      SUM(s.stressed_value_chf)::float8                        AS "stressedValueChf",
+      SUM(s.impact_chf)::float8                                AS "impactChf",
+      (SUM(s.impact_chf) / NULLIF(MAX(t.nav), 0))::float8      AS "impactOfNav"
+    FROM s CROSS JOIN total t
+    GROUP BY GROUPING SETS ((s.asset_class), (s.currency), ())
+    ORDER BY 1, SUM(s.impact_chf)`
+}
+
 /** Valuation dates that exist for a client, newest first. */
 export async function getSnapshotDates(clientId: string): Promise<string[]> {
   const rows = await usePrisma().$queryRaw<{ asOf: string }[]>`

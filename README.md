@@ -12,13 +12,20 @@ All data in this repository is fictional. Families, banks, instruments, identifi
 |---|---|
 | ![Client list with valuation and data quality status](docs/screenshots/clients.png) | ![Data quality findings for the latest month](docs/screenshots/quality.png) |
 
+| Risk against the benchmark | Stress test |
+|---|---|
+| ![Volatility, drawdown, beta and return contribution](docs/screenshots/risk.png) | ![Equity sell-off revalued by position, asset class and currency](docs/screenshots/stress.png) |
+
 ## What it does
 
 | Area | What you get |
 |---|---|
 | **Consolidated view** | Net asset value, monthly and year-to-date return, and allocation by asset class, currency and custodian, in CHF, across all banks a client uses. |
 | **Data quality** | Five checks that run in the database on every request: missing FX rate, stale FX rate, reported value that disagrees with quantity x price, frozen price, and a position that vanished between two custody files. |
-| **Monthly report** | Figures come from SQL. The wording comes from a language model (or a deterministic template). A guard rejects any report whose text contains a number that is not in the data. |
+| **Risk and benchmark** | Volatility, maximum drawdown, tracking error, information ratio, beta and correlation against a CHF benchmark, and the contribution of each asset class to the month's return. All of it from SQL views. |
+| **Stress tests** | Preset or custom shocks to asset classes and currencies, revalued position by position in a SQL function. A language model may explain the result, but its text goes through the same number guard as the report. |
+| **Custody files** | Load a bank's CSV for one account and month-end. The preview shows row errors, what changes, the new NAV and which data-quality findings the file resolves or introduces, before anything is saved. |
+| **Monthly report** | Figures come from SQL. The wording comes from a language model (or a deterministic template). A guard rejects any report whose text contains a number that is not in the data. A second person approves the report before the PDF loses its draft watermark. |
 | **Questions** | "What is the USD exposure?" The model answers by calling fixed, parameterised queries. It cannot write SQL and cannot choose which client it sees. |
 | **Access and audit** | Advisors see only their clients. Auditors are read-only. Every view, report and question is written to an audit log that the database itself makes append-only. |
 
@@ -52,10 +59,13 @@ If you have ten minutes, these five files are the project:
 | File | Why it matters |
 |---|---|
 | [`prisma/migrations/…_analytics_views_and_guards/migration.sql`](prisma/migrations/20261129210000_analytics_views_and_guards/migration.sql) | The SQL: FX conversion with a lateral join, Modified Dietz returns chain-linked with window functions, allocation with `GROUPING SETS`, the data-quality checks, check constraints, and the trigger that makes the audit log append-only. |
+| [`prisma/migrations/…_risk_stress_review_rules/migration.sql`](prisma/migrations/20261204220000_risk_stress_review_rules/migration.sql) | Risk statistics with `STDDEV_SAMP` and `REGR_SLOPE`, drawdown from a running maximum, return attribution that adds up to the portfolio return, the stress function, and the four-eyes rule as constraints and a trigger. |
 | [`server/utils/queries.ts`](server/utils/queries.ts) | The query catalogue. Every analytical read in the application, as bound-parameter SQL. |
 | [`server/utils/access.ts`](server/utils/access.ts) | The one authorisation rule for client data, and why forbidden and unknown clients both answer 404. |
 | [`server/utils/report/guard.ts`](server/utils/report/guard.ts) | The number guard that checks model output against the data. |
 | [`server/utils/ai/ask.ts`](server/utils/ai/ask.ts) | Question answering through tool use, with client and date bound on the server. |
+
+For the custody import, [`server/utils/custody/load.ts`](server/utils/custody/load.ts).
 
 Then [`tests/integration/sql.test.ts`](tests/integration/sql.test.ts): the views are tested against values calculated by hand, on a real Postgres, from the migration files.
 
@@ -72,6 +82,12 @@ Then [`tests/integration/sql.test.ts`](tests/integration/sql.test.ts): the views
 **The model never sees a client's name.** Clients have a pseudonymous code (`FAM-001`). Only the code is part of the facts sent to an AI provider.
 
 **No text-to-SQL.** Letting a model write SQL against client data makes every prompt a potential query. Here it can only choose among four fixed queries, and the client they run against is decided by the server after the access check.
+
+**An import preview is a real import that rolls back.** The preview writes the file inside a database transaction, reads NAV and the data-quality checks from the same views as everywhere else, and then rolls back. So the preview cannot drift from what loading the file would do, and there is no second implementation of the checks in TypeScript.
+
+**Four eyes are enforced by the database.** A report cannot be approved by the person who generated it, cannot be approved if it failed the number guard, and cannot be changed, re-decided or deleted once reviewed. The API checks this too, but constraints and a trigger hold even for a direct SQL session.
+
+**Stress tests are revaluations, not estimates.** Each shock is applied to the positions in SQL (price move in the position's currency, then the currency move against CHF), so the impact by position, asset class and currency adds up exactly.
 
 **It works without AI.** With no API key the report uses the template and questions use a keyword matcher. Month-end does not depend on a third party being up.
 
@@ -110,7 +126,7 @@ pnpm typecheck
 pnpm test
 ```
 
-- **Unit tests** cover the number guard, the report template, the access rule, the Entra header parser and question routing.
+- **Unit tests** cover the number guard, the report template, the access rule, the Entra header parser, question routing and the custody CSV parser.
 - **SQL tests** need `TEST_DATABASE_URL` (a database whose name ends in `_test`; it is reset on every run). They rebuild the schema from the migration files and assert the views against hand-calculated values, plus every database-level rule.
 
 CI runs typecheck, both suites against a Postgres service container, and a production build.
@@ -127,7 +143,8 @@ See [`docs/SECURITY.md`](docs/SECURITY.md) for the threat model, the controls an
 
 This is a focused demonstration, not a finished product. In particular:
 
-- Data arrives through the seed script. There is no custody feed import (the natural next step is a loader for the OpenWealth API format).
+- Custody data arrives as CSV files uploaded by hand. There is no automatic feed yet (the natural next step is a loader for the OpenWealth API format, which maps onto the same rows).
+- Benchmarks are synthetic series built by the seed, and the risk figures rest on twelve monthly points, which is thin for statistics.
 - Snapshots are month-end only, and returns are monthly Modified Dietz rather than daily time-weighted.
 - The database is reachable from Azure services over TLS rather than through a private endpoint.
 - Rate limiting is in memory, which is why the deployment runs a single replica.
