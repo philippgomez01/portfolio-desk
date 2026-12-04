@@ -42,8 +42,8 @@ function signInWithEntra() {
       </div>
 
       <form v-else class="stack" @submit.prevent="submit">
-        <FormField v-model="email" label="Email" type="email" autocomplete="username" required />
-        <FormField v-model="password" label="Password" type="password" autocomplete="current-password" required />
+        <UiInput v-model="email" label="Email" type="email" autocomplete="username" required />
+        <UiInput v-model="password" label="Password" type="password" autocomplete="current-password" required />
         <UiInlineError :message="error" />
         <UiButton type="submit" block :loading="loading">{{ loading ? 'Signing in…' : 'Sign in' }}</UiButton>
       </form>

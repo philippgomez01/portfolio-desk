@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { UiListTableColumn } from '~/utils/uiListTypes'
+
 const route = useRoute()
 const auth = useAuthStore()
 const { chf, num, pct, assetClass, dateTime, severityTone, checkLabel } = useFormat()
@@ -51,21 +53,48 @@ const tabs = computed(() => [
   { id: 'ask', label: 'Ask' },
 ])
 
-const positionColumns = [
-  { key: 'instrument', label: 'Position' },
-  { key: 'assetClass', label: 'Class' },
-  { key: 'custodian', label: 'Custodian' },
-  { key: 'quantity', label: 'Quantity', align: 'right' as const },
-  { key: 'price', label: 'Price', align: 'right' as const },
-  { key: 'marketValueChf', label: 'Value (CHF)', align: 'right' as const },
-  { key: 'weight', label: 'Weight', align: 'right' as const },
+type Position = NonNullable<typeof data.value>['positions'][number]
+type Issue = (typeof issues.value)[number]
+const SEVERITY_RANK: Record<string, number> = { ERROR: 3, WARNING: 2, INFO: 1 }
+
+const positions = useTableView(() => data.value?.positions ?? [], {
+  sort: 'marketValueChf',
+  dir: 'desc',
+  label: (row, key) =>
+    key === 'assetClass'
+      ? assetClass(row.assetClass)
+      : key === 'custodian'
+        ? row.custodian
+        : String(row[key as keyof Position] ?? '–'),
+})
+
+const positionColumns: UiListTableColumn[] = [
+  { key: 'instrument', label: 'Position', sortable: true, mobile: 'main', width: 'minmax(220px, 2fr)' },
+  { key: 'assetClass', label: 'Class', sortable: true, filter: 'values' },
+  { key: 'custodian', label: 'Custodian', sortable: true, filter: 'values', width: 'minmax(170px, 1.5fr)' },
+  { key: 'quantity', label: 'Quantity', sortable: true, firstDir: 'desc', align: 'right' },
+  { key: 'price', label: 'Price', sortable: true, firstDir: 'desc', align: 'right', width: 'minmax(110px, 1fr)' },
+  { key: 'marketValueChf', label: 'Value (CHF)', sortable: true, firstDir: 'desc', align: 'right', filter: 'number' },
+  { key: 'weight', label: 'Weight', sortable: true, firstDir: 'desc', align: 'right' },
 ]
 
-const issueColumns = [
-  { key: 'severity', label: 'Severity' },
-  { key: 'checkCode', label: 'Check' },
-  { key: 'instrument', label: 'Position' },
-  { key: 'detail', label: 'Finding' },
+const findings = useTableView(() => issues.value, {
+  sort: 'severity',
+  dir: 'desc',
+  value: (row, key) => (key === 'severity' ? SEVERITY_RANK[row.severity] ?? 0 : row[key as keyof Issue]),
+  label: (row, key) =>
+    key === 'severity'
+      ? row.severity.toLowerCase()
+      : key === 'checkCode'
+        ? checkLabel(row.checkCode)
+        : String(row[key as keyof Issue] ?? '–'),
+})
+
+const issueColumns: UiListTableColumn[] = [
+  { key: 'severity', label: 'Severity', sortable: true, firstDir: 'desc', filter: 'values' },
+  { key: 'checkCode', label: 'Check', sortable: true, filter: 'values' },
+  { key: 'instrument', label: 'Position', sortable: true, mobile: 'main' },
+  { key: 'detail', label: 'Finding', width: '2fr' },
 ]
 
 // --- monthly report ---------------------------------------------------------
@@ -182,11 +211,16 @@ async function ask(text = question.value) {
       </template>
 
       <div v-else-if="tab === 'positions'">
-        <UiDataTable
+        <UiListTable
+          v-model:sort="positions.sort.value"
+          v-model:dir="positions.dir.value"
+          v-model:filters="positions.filters.value"
           :columns="positionColumns"
-          :rows="data.positions"
-          :row-key="(_row, index) => index"
-          empty-text="No positions."
+          :rows="positions.shown.value"
+          :filter-options="positions.filterOptions"
+          :filter-range="positions.filterRange"
+          :labels="TABLE_LABELS"
+          empty-text="No positions match."
         >
           <template #cell-instrument="{ row }">
             {{ row.instrument }}
@@ -204,16 +238,19 @@ async function ask(text = question.value) {
             <UiPill v-else tone="error">not valued</UiPill>
           </template>
           <template #cell-weight="{ row }"><span class="tnum">{{ pct(row.weight, false) }}</span></template>
-        </UiDataTable>
+        </UiListTable>
       </div>
 
       <div v-else-if="tab === 'quality'">
-        <UiDataTable
+        <UiListTable
+          v-model:sort="findings.sort.value"
+          v-model:dir="findings.dir.value"
+          v-model:filters="findings.filters.value"
           :columns="issueColumns"
-          :rows="issues"
-          :row-key="(_row, index) => index"
+          :rows="findings.shown.value"
+          :filter-options="findings.filterOptions"
+          :labels="TABLE_LABELS"
           empty-text="No findings for this valuation date."
-          empty-icon="check-circle"
         >
           <template #cell-severity="{ row }">
             <UiPill :tone="severityTone(row.severity)" dot>{{ row.severity.toLowerCase() }}</UiPill>
@@ -223,7 +260,8 @@ async function ask(text = question.value) {
             {{ row.instrument }}
             <div class="small">{{ row.custodian }}</div>
           </template>
-        </UiDataTable>
+          <template #cell-detail="{ row }"><span>{{ row.detail }}</span></template>
+        </UiListTable>
       </div>
 
       <template v-else-if="tab === 'report'">
@@ -233,11 +271,14 @@ async function ask(text = question.value) {
             Figures are computed in SQL. The wording is checked against them before it is saved.
           </p>
           <div v-if="auth.canWrite" class="row end">
-            <FormSelect
-              v-model="period"
-              label="Month-end"
-              :options="data.dates.map((d) => ({ value: d, label: d }))"
-            />
+            <div class="period">
+              <UiInput
+                v-model="period"
+                type="select"
+                label="Month-end"
+                :options="data.dates.map((d) => ({ value: d, label: d }))"
+              />
+            </div>
             <UiButton icon="file-text" :loading="generating" @click="generate">
               {{ generating ? 'Generating…' : 'Generate report' }}
             </UiButton>
@@ -280,13 +321,9 @@ async function ask(text = question.value) {
             Answers come from fixed database queries scoped to this client. The assistant cannot run its own SQL.
           </p>
           <form class="row end" @submit.prevent="ask()">
-            <FormField
-              v-model="question"
-              label="Question"
-              hide-label
-              placeholder="For example: what is the USD exposure?"
-              :maxlength="500"
-            />
+            <div class="question">
+              <UiInput v-model="question" label="Question, for example: what is the USD exposure?" />
+            </div>
             <UiButton type="submit" icon="send" :loading="asking">{{ asking ? 'Asking…' : 'Ask' }}</UiButton>
           </form>
           <div class="suggestions">
@@ -314,7 +351,16 @@ async function ask(text = question.value) {
 
 <style scoped>
 .end {
-  align-items: flex-end;
+  align-items: center;
+}
+
+.period {
+  width: 220px;
+}
+
+.question {
+  flex: 1;
+  min-width: 0;
 }
 
 .hint {
